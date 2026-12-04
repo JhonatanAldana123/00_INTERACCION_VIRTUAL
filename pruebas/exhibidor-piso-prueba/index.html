@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#08090D">
+  <meta name="color-scheme" content="dark">
+  <title>Prueba animación</title>
+  <!-- Página de PRUEBA (no la usa ningún QR). La genera scripts\preparar-prueba-animacion.ps1 desde herramientas\plantillas\prueba-animacion.html -->
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.2.0/dist/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --bg: #08090D;
+      --fg: #E8EBF4;
+      --fg-dim: rgba(232,235,244,0.55);
+      --accent: #00E5C8;
+      --accent-glow: rgba(0,229,200,0.25);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%; overflow: hidden; overscroll-behavior: none;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    model-viewer {
+      position: fixed; inset: 0; width: 100%; height: 100%; background: var(--bg);
+      --progress-bar-color: var(--accent); --progress-bar-height: 2px;
+    }
+    model-viewer::part(default-ar-button) { display: none; }
+    .top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 20; pointer-events: none;
+      padding: max(env(safe-area-inset-top, 0px), 16px) 20px 40px;
+      background: linear-gradient(to bottom, rgba(8,9,13,0.8), transparent);
+    }
+    .tag {
+      display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--accent); border: 1px solid rgba(0,229,200,0.35); padding: 4px 10px; border-radius: 100px;
+    }
+    .top h1 { margin-top: 8px; font-size: 16px; font-weight: 600; }
+    .top p { margin-top: 4px; font-size: 12px; color: var(--fg-dim); }
+    .bottom {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      padding: 50px 16px max(env(safe-area-inset-bottom, 0px), 22px);
+      background: linear-gradient(to top, rgba(8,9,13,0.9), transparent);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .fila { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    button {
+      font: inherit; cursor: pointer; border-radius: 100px; -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s ease;
+    }
+    button:active { transform: scale(0.96); }
+    .ar {
+      background: var(--accent); color: #08090D; border: none; padding: 14px 26px;
+      font-size: 15px; font-weight: 700; box-shadow: 0 0 40px var(--accent-glow);
+    }
+    .sec {
+      background: rgba(8,9,13,0.6); color: var(--fg); border: 1px solid rgba(232,235,244,0.2);
+      padding: 10px 18px; font-size: 13px; font-weight: 600;
+    }
+    .tiempo { font-size: 12px; color: var(--fg-dim); font-variant-numeric: tabular-nums; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <model-viewer id="viewer" ar ar-modes="scene-viewer quick-look" ar-usdz-max-texture-size="2048"
+    camera-controls autoplay shadow-intensity="1" shadow-softness="1"
+    environment-image="neutral" tone-mapping="neutral" exposure="0.8" touch-action="none"
+    camera-orbit="-30deg 65deg auto" alt="Exhibidor de piso (prueba): animación de armado"></model-viewer>
+
+  <div class="top">
+    <span class="tag">Prueba · animación</span>
+    <h1>Exhibidor de piso (prueba) · armado</h1>
+    <p id="paso">Cargando…</p>
+  </div>
+
+  <div class="bottom">
+    <div class="fila">
+      <button class="ar" id="arBtn" hidden>Ver en AR</button>
+    </div>
+    <div class="fila">
+      <button class="sec" id="webxrBtn" hidden>AR WebXR (Android)</button>
+      <button class="sec" id="antBtn" aria-label="Paso anterior">◀ Paso</button>
+      <button class="sec" id="pausaBtn">Pausa</button>
+      <button class="sec" id="sigBtn" aria-label="Paso siguiente">Paso ▶</button>
+      <button class="sec" id="repetirBtn">Repetir</button>
+    </div>
+    <div class="fila">
+      <button class="sec" id="porPasosBtn">Parar en cada paso</button>
+    </div>
+    <span class="tiempo" id="tiempo"></span>
+  </div>
+
+  <script>
+    // Cambiar al volver a subir los archivos, para que ningún celular use una copia vieja
+    const VERSION = 'e872a827be';
+    const viewer = document.getElementById('viewer');
+    const abs = f => new URL(`${f}?v=${VERSION}`, location.href).href;  // Scene Viewer necesita la dirección completa
+    viewer.src = abs('exhibidor-piso-prueba.glb');
+    viewer.iosSrc = abs('exhibidor-piso-prueba.usdz');  // iPhone: el .usdz animado de Blender (no el que genera model-viewer)
+
+    const isAndroid = /Android/.test(navigator.userAgent);
+    const PASOS = [[0, 'Inicio'], [1, 'Paso 1 · Cuerpo'], [6, 'Paso 2 · Faldón'], [11.9, 'Paso 3 · Entrepaño 1'], [17.55, 'Paso 4 · Entrepaño 2'], [23.2, 'Paso 5 · Entrepaño 3'], [28.85, 'Paso 6 · Entrepaño 4'], [34.5, 'Paso 7 · Cierre'], [36.2, 'Paso 8 · Apliques'], [44.45, 'Lista para exhibir']];  // [segundo en que empieza, letrero]
+    const paso = document.getElementById('paso');
+    const tiempo = document.getElementById('tiempo');
+    const pausaBtn = document.getElementById('pausaBtn');
+
+    viewer.addEventListener('load', () => {
+      document.getElementById('arBtn').hidden = !viewer.canActivateAR;
+      document.getElementById('webxrBtn').hidden = !isAndroid;
+      requestAnimationFrame(reloj);
+    });
+
+    // Paso a paso. PASOS[0] es el inicio (piezas sueltas); si hay pasos, el último letrero es «Lista para exhibir»
+    const hayPasos = PASOS.length > 2;
+    const indice = t => { let i = 0; PASOS.forEach(([ini], k) => { if (t >= ini - 0.02) i = k; }); return i; };
+    let porPasos = false, tAntes = 0;
+    function irA(i) {
+      viewer.currentTime = PASOS[Math.max(0, Math.min(i, PASOS.length - 1))][0];
+      tAntes = viewer.currentTime;
+      viewer.play();
+      pausaBtn.textContent = 'Pausa';
+    }
+    document.getElementById('antBtn').hidden = document.getElementById('sigBtn').hidden = document.getElementById('porPasosBtn').hidden = !hayPasos;
+    document.getElementById('antBtn').onclick = () => {
+      const t = viewer.currentTime, i = indice(t);
+      irA(t > PASOS[i][0] + 0.6 ? i : i - 1);       // a mitad de un paso: lo repite; al comienzo: va al anterior
+    };
+    document.getElementById('sigBtn').onclick = () => { const i = indice(viewer.currentTime); irA(i + 1 >= PASOS.length - 1 ? 0 : i + 1); };
+    document.getElementById('porPasosBtn').onclick = e => {
+      porPasos = !porPasos;
+      e.target.style.borderColor = porPasos ? 'var(--accent)' : '';
+      e.target.style.color = porPasos ? 'var(--accent)' : '';
+    };
+
+    function reloj() {
+      const t = viewer.currentTime;
+      if (porPasos && !viewer.paused) {
+        // se detiene justo antes de que empiece el paso siguiente, con el actual terminado a la vista
+        const corte = PASOS.slice(2).map(([ini]) => ini - 0.08).find(c => tAntes < c && t >= c);
+        if (corte !== undefined) { viewer.pause(); pausaBtn.textContent = 'Seguir'; }
+      }
+      tAntes = t;
+      paso.textContent = PASOS.filter(([ini]) => t >= ini).pop()[1];
+      tiempo.textContent = `${t.toFixed(1)} s / ${viewer.duration.toFixed(1)} s`;
+      requestAnimationFrame(reloj);
+    }
+
+    document.getElementById('arBtn').onclick = () => {
+      viewer.arModes = 'scene-viewer quick-look';
+      viewer.activateAR();
+    };
+    // Android: AR dentro del navegador (aquí después irán los botones paso a paso)
+    document.getElementById('webxrBtn').onclick = () => {
+      viewer.arModes = 'webxr';
+      viewer.currentTime = 0;
+      viewer.play();
+      viewer.activateAR();
+    };
+    pausaBtn.onclick = () => {
+      if (viewer.paused) { viewer.play(); pausaBtn.textContent = 'Pausa'; }
+      else { viewer.pause(); pausaBtn.textContent = 'Seguir'; }
+    };
+    document.getElementById('repetirBtn').onclick = () => {
+      viewer.currentTime = 0;
+      viewer.play();
+      pausaBtn.textContent = 'Pausa';
+    };
+  </script>
+</body>
+</html>

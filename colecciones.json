@@ -17,6 +17,18 @@
       }
     ]
   },
+  "nuevo": {
+    "titulo": "NUEVO",
+    "carpeta": "NUEVO",
+    "modelos": [
+      {
+        "id": "01-exh-doria",
+        "nombre": "01_EXH_DORIA",
+        "archivo": "models/NUEVO/01_EXH_DORIA/01_EXH_DORIA.glb",
+        "version": "a88aa0c3d6"
+      }
+    ]
+  },
   "nutresa": {
     "titulo": "NUTRESA",
     "carpeta": "NUTRESA",
