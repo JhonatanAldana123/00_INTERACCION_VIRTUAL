@@ -347,9 +347,156 @@ def nombre_eje(i, g):
     return f'G{i + 1:02d}_{limpio}'[:60]
 
 
+# ── Armado por tipología (armado.json, lo exporta Chassis) ───────
+# Misma lógica que herramientas/vista-animador/armado.js. Formato: docs/ARMADO_JSON.md
+#   unidad = piezas que viajan juntas; puede colgar de otra («padre»)
+#   canal  = un movimiento posible de la unidad: «giro» (punto, eje, grados) o «traslado» (mm). 0 = mueble armado
+#   paso   = movimientos, cada uno lleva un canal a un valor («a»); van uno tras otro, salvo «junto»
+# Todo en milímetros y en las coordenadas de Rhino del mueble armado (frente = −Y, arriba = +Z).
+TIEMPOS_ARMADO = {'inicio': 1.0, 'entre': 0.15, 'pausa': 0.7, 'final': 2.5}
+
+
+def leer_armado(proyecto):
+    ruta = os.path.join(proyecto, 'armado.json')
+    if not os.path.exists(ruta):
+        return None
+    with open(ruta, encoding='utf-8-sig') as f:
+        return json.load(f)
+
+
+def tiempos_armado(a):
+    """Tramos de cada canal y pasos. Igual que lineaDeTiempo() de armado.js."""
+    T = dict(TIEMPOS_ARMADO, **a.get('tiempos', {}))
+    canales = {}
+    for u in a['unidades']:
+        for c in u.get('canales', []):
+            cero = 0.0 if c['tipo'] == 'giro' else [0.0, 0.0, 0.0]
+            canales[(u['id'], c['id'])] = {'c': c, 'u': u, 'valor': c.get('inicio', cero), 'tramos': []}
+    pasos, t = [], T['inicio']
+    for p in a.get('pasos', []):
+        paso = {'nombre': p.get('nombre') or f'Paso {len(pasos) + 1}', 'texto': p.get('texto', ''), 'inicio': t, 'fin': t}
+        cursor, previo = t, None
+        for m in p.get('movimientos', []):
+            k = canales.get((m['unidad'], m['canal']))
+            if k is None:
+                aviso('AVISO', f'El paso «{paso["nombre"]}» mueve «{m["unidad"]}/{m["canal"]}», que no existe')
+                continue
+            dur = max(0.1, float(m.get('duracion', 1.0)))
+            ini = previo['ini'] if m.get('junto') and previo else cursor
+            tramo = {'ini': ini, 'fin': ini + dur, 'de': k['valor'], 'a': m['a']}
+            k['tramos'].append(tramo)
+            k['valor'] = m['a']
+            previo = tramo
+            cursor = max(cursor, tramo['fin'] + T['entre'])
+            paso['fin'] = max(paso['fin'], tramo['fin'])
+        pasos.append(paso)
+        t = paso['fin'] + T['pausa']
+    total = (pasos[-1]['fin'] if pasos else T['inicio']) + T['final']
+    return canales, pasos, total
+
+
+def emparejar_armado(a, cajas):
+    """Qué pieza del .glb es cada pieza del armado, por su caja en el mueble armado (mm de Rhino): el .glb de Rhino
+    trae las piezas sin nombre, pero están en el mismo sitio. cajas: [(nombre, min, max)]. Devuelve {nombre: unidad}."""
+    TOLERANCIA = 6.0
+    lista = a['piezas']
+    pares = []
+    for i, (_, mn, mx) in enumerate(cajas):
+        for j, p in enumerate(lista):
+            d = sum(abs(mn[k] - p['caja'][0][k]) + abs(mx[k] - p['caja'][1][k]) for k in range(3))
+            if d <= TOLERANCIA:
+                pares.append((d, i, j))
+    pares.sort()
+    hecha, usada, unidad = set(), set(), {}
+    for _, i, j in pares:
+        if i in hecha or j in usada:
+            continue
+        hecha.add(i)
+        usada.add(j)
+        unidad[cajas[i][0]] = lista[j]['unidad']
+    sueltas = 0
+    for i, (nombre, mn, mx) in enumerate(cajas):     # lo que Chassis no listó viaja con lo que lo sostiene o toca
+        if i in hecha:
+            continue
+        mejor, nota = None, float('inf')
+        for p in lista:
+            hueco = max(0.0, *[max(p['caja'][0][k] - mx[k], mn[k] - p['caja'][1][k]) for k in range(3)])
+            n = hueco + (-0.5 if abs(p['caja'][1][2] - mn[2]) < 2 else 0.0)
+            if n < nota:
+                mejor, nota = p, n
+        if mejor is not None and nota <= 30:
+            unidad[nombre] = mejor['unidad']
+        else:
+            sueltas += 1
+    if len(usada) < len(lista):
+        aviso('AVISO', f'{len(lista) - len(usada)} de {len(lista)} piezas del armado no se encontraron en el .glb')
+    if sueltas:
+        aviso('AVISO', f'{sueltas} piezas del .glb no pertenecen a ninguna unidad: se quedan quietas')
+    return unidad
+
+
+def animar_armado(a, ps, corr, nuevo_eje, soltar):
+    """Un eje (empty) por canal, encadenados, con las piezas colgadas del último. Devuelve los nombres animados."""
+    canales, _, _ = tiempos_armado(a)
+    punto = lambda p: Vector(p) / 1000.0 - corr          # mm de Rhino → escena (metros, centrada)
+    vector = lambda v: Vector(v) / 1000.0
+    cajas = []
+    for o in ps:
+        mn, mx = caja([o])
+        cajas.append((o.name, (mn + corr) * 1000.0, (mx + corr) * 1000.0))
+    unidad = emparejar_armado(a, cajas)
+
+    nodos = {}                      # unidad → (último eje, su posición de reposo)
+    ids = {u['id'] for u in a['unidades']}
+    pendientes = list(a['unidades'])
+    for _ in range(50):
+        for u in list(pendientes):
+            if u.get('padre') in ids and u['padre'] not in nodos:
+                continue             # primero el padre
+            pendientes.remove(u)
+            padre = nodos.get(u.get('padre'))
+            for c in (u.get('canales') or [{'id': '_', 'tipo': 'traslado'}]):
+                giro = c['tipo'] == 'giro'
+                reposo = punto(c['punto']) if giro else Vector((0, 0, 0))
+                e = nuevo_eje(f'{u["id"]}_{c["id"]}'[:60], reposo, 'ARROWS' if giro else 'PLAIN_AXES')
+                if padre:
+                    e.parent = padre[0]
+                    e.matrix_parent_inverse = Matrix.Translation(padre[1]).inverted()
+                k = canales.get((u['id'], c['id']))
+                claves = [(1, k['c'].get('inicio', 0.0 if giro else [0, 0, 0]))] if k else []
+                for tr in (k['tramos'] if k else []):
+                    claves += [(fotograma(tr['ini']), tr['de']), (fotograma(tr['fin']), tr['a'])]
+                if giro:
+                    eje = vector(c['eje']).normalized()
+                    e.rotation_mode = 'AXIS_ANGLE'
+                    for f, v in claves:
+                        e.rotation_axis_angle = (math.radians(float(v)), eje.x, eje.y, eje.z)
+                        e.keyframe_insert('rotation_axis_angle', frame=f)
+                else:
+                    for f, v in claves:
+                        e.location = reposo + vector(v)
+                        e.keyframe_insert('location', frame=f)
+                padre = (e, reposo)
+            nodos[u['id']] = padre
+        if not pendientes:
+            break
+    usados = set()
+    for o in ps:
+        n = nodos.get(unidad.get(o.name))
+        if n:
+            soltar(o)
+            o.parent = n[0]
+            o.matrix_parent_inverse = Matrix.Translation(n[1]).inverted()
+            usados.add(o.name)
+    return usados
+
+
 def generar(proyecto):
     with open(os.path.join(proyecto, 'animacion.json'), encoding='utf-8-sig') as f:   # acepta el BOM de Windows
         receta = json.load(f)
+    armado = leer_armado(proyecto)
+    if armado:
+        receta = dict(receta, grupos=[])      # el armado exportado por Chassis reemplaza a los grupos de la ventana
     pieza = receta['pieza']
     glb = os.path.join(proyecto, '02_IMPORTAR', pieza + '.glb')
     aviso('PROGRESO', 'Leyendo la pieza')
@@ -392,6 +539,8 @@ def generar(proyecto):
         o.keyframe_insert(prop, index=i, frame=f)
 
     tiempos_g, pasos, total = tiempos(receta)
+    if armado:
+        _, pasos, total = tiempos_armado(armado)
     fin = fotograma(total)
     sc.render.fps = FPS
     sc.frame_start, sc.frame_end = 1, fin
@@ -465,6 +614,10 @@ def generar(proyecto):
         padre, pos_padre = nodos[pid]
         hijo.parent = padre
         hijo.matrix_parent_inverse = Matrix.Translation(pos_padre).inverted()
+
+    if armado:
+        aviso('PROGRESO', 'Armando según Chassis')
+        usados = animar_armado(armado, ps, corr, nuevo_eje, soltar)
 
     # Lo que no está en ningún grupo queda fijo; sus claves en el primer y último fotograma hacen que la
     # animación exportada conserve el inicio quieto y la pausa final
@@ -552,7 +705,8 @@ def generar(proyecto):
     exportar_usdz(os.path.join(proyecto, '05_EXPORTAR', 'USDZ', pieza + '_ANIM.usdz'))
 
     resumen = {'duracion': round(total, 3), 'fotogramas': fin, 'fps': FPS,
-               'pasos': [{'nombre': p['nombre'], 'inicio': round(p['inicio'], 3), 'fin': round(p['fin'], 3)} for p in pasos],
+               'pasos': [dict({'nombre': p['nombre'], 'inicio': round(p['inicio'], 3), 'fin': round(p['fin'], 3)},
+                              **({'texto': p['texto']} if p.get('texto') else {})) for p in pasos],
                'fijas': len(ps) - len(usados), 'animadas': len(usados)}
     with open(os.path.join(proyecto, '05_EXPORTAR', 'resumen.json'), 'w', encoding='utf-8') as f:
         json.dump(resumen, f, ensure_ascii=False, indent=1)

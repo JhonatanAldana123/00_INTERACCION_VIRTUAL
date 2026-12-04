@@ -82,8 +82,13 @@
     </div>
     <div class="fila">
       <button class="sec" id="webxrBtn" hidden>AR WebXR (Android)</button>
+      <button class="sec" id="antBtn" aria-label="Paso anterior">◀ Paso</button>
       <button class="sec" id="pausaBtn">Pausa</button>
+      <button class="sec" id="sigBtn" aria-label="Paso siguiente">Paso ▶</button>
       <button class="sec" id="repetirBtn">Repetir</button>
+    </div>
+    <div class="fila">
+      <button class="sec" id="porPasosBtn">Parar en cada paso</button>
     </div>
     <span class="tiempo" id="tiempo"></span>
   </div>
@@ -108,8 +113,36 @@
       requestAnimationFrame(reloj);
     });
 
+    // Paso a paso. PASOS[0] es el inicio (piezas sueltas); si hay pasos, el último letrero es «Lista para exhibir»
+    const hayPasos = PASOS.length > 2;
+    const indice = t => { let i = 0; PASOS.forEach(([ini], k) => { if (t >= ini - 0.02) i = k; }); return i; };
+    let porPasos = false, tAntes = 0;
+    function irA(i) {
+      viewer.currentTime = PASOS[Math.max(0, Math.min(i, PASOS.length - 1))][0];
+      tAntes = viewer.currentTime;
+      viewer.play();
+      pausaBtn.textContent = 'Pausa';
+    }
+    document.getElementById('antBtn').hidden = document.getElementById('sigBtn').hidden = document.getElementById('porPasosBtn').hidden = !hayPasos;
+    document.getElementById('antBtn').onclick = () => {
+      const t = viewer.currentTime, i = indice(t);
+      irA(t > PASOS[i][0] + 0.6 ? i : i - 1);       // a mitad de un paso: lo repite; al comienzo: va al anterior
+    };
+    document.getElementById('sigBtn').onclick = () => { const i = indice(viewer.currentTime); irA(i + 1 >= PASOS.length - 1 ? 0 : i + 1); };
+    document.getElementById('porPasosBtn').onclick = e => {
+      porPasos = !porPasos;
+      e.target.style.borderColor = porPasos ? 'var(--accent)' : '';
+      e.target.style.color = porPasos ? 'var(--accent)' : '';
+    };
+
     function reloj() {
       const t = viewer.currentTime;
+      if (porPasos && !viewer.paused) {
+        // se detiene justo antes de que empiece el paso siguiente, con el actual terminado a la vista
+        const corte = PASOS.slice(2).map(([ini]) => ini - 0.08).find(c => tAntes < c && t >= c);
+        if (corte !== undefined) { viewer.pause(); pausaBtn.textContent = 'Seguir'; }
+      }
+      tAntes = t;
       paso.textContent = PASOS.filter(([ini]) => t >= ini).pop()[1];
       tiempo.textContent = `${t.toFixed(1)} s / ${viewer.duration.toFixed(1)} s`;
       requestAnimationFrame(reloj);

@@ -142,6 +142,23 @@ lo encuentra, haz clic en **Falta Blender** y elige `blender.exe`.
 Todo se guarda solo en `001_ANIMACIÓN\<Pieza>\` (la receta en `animacion.json`): al volver al paso 3 con la
 misma pieza, retomas donde quedaste. **Abrir en Blender** abre el archivo animado para retoques finos.
 
+### Armado desde Chassis (sin crear grupos)
+
+Si la pieza es una tipología de Chassis (por ejemplo, el Exhibidor de piso), Chassis exporta un `armado.json`
+con la secuencia real de armado. Después de **Analizar pieza**, pulsa **Cargar armado de Chassis…** y elige ese
+archivo: la animación se arma sola, con los giros sobre los hendidos y el orden grabado.
+
+- **▶ Vista previa en vivo** muestra el armado con `◀ Paso`, `Paso ▶`, **Parar en cada paso** y **Cámara por
+  paso** (la cámara cambia de ángulo en cada paso; apágalo para dejarla donde la pongas). Flechas del teclado:
+  paso anterior y siguiente; barra espaciadora: pausa.
+- **Generar animación** y **Preparar prueba en celulares** funcionan igual. La página de prueba también trae
+  los botones de paso.
+- Mientras el armado esté cargado, los grupos no se usan. **Quitar armado de Chassis** vuelve a los grupos
+  (el archivo queda guardado como `armado_quitado.json`).
+- Si Chassis vuelve a exportar el archivo y lo cargas de nuevo, la vista previa se rearma sola.
+
+Formato del archivo: [ARMADO_JSON.md](ARMADO_JSON.md).
+
 > Por ahora la animación se prueba en su página aparte (`pruebas\…`). Los QR de campaña siguen mostrando
 > la pieza estática hasta que llevemos la animación al visor.
 

@@ -690,7 +690,9 @@ namespace FlujoAR
             var filaAcciones = new FlowLayoutPanel { Location = new Point(0, S(582)), AutoSize = true, WrapContents = false };
             filaAcciones.Controls.AddRange(new Control[] { btnVivo, btnGenerar });
             var filaAcciones2 = new FlowLayoutPanel { Location = new Point(0, S(620)), AutoSize = true, WrapContents = false };
-            filaAcciones2.Controls.AddRange(new Control[] { btnVer, btnBlender, btnCarpeta });
+            // Armado por tipología: el archivo que exporta Chassis (módulo «Manual de armado») trae la secuencia completa
+            var btnArmado = BotonChico("Cargar armado de Chassis…", false);
+            filaAcciones2.Controls.AddRange(new Control[] { btnArmado, btnVer, btnBlender, btnCarpeta });
             var lblEstado = new Label { Location = new Point(0, S(652)), AutoSize = true, MaximumSize = new Size(S(470), 0), UseMnemonic = false };
             var lblPasos = Etiqueta("Imágenes de cada paso (clic para ampliar)");
             lblPasos.Location = new Point(xDer, S(596));
@@ -822,7 +824,10 @@ namespace FlujoAR
                 btnQuitar.Enabled = btnSubir.Enabled = btnBajar.Enabled = btnBloquear.Enabled = grupo() != null && !trabajandoAnim;
                 btnBloquear.Text = grupo() != null && grupo().Bloqueado ? "Desbloquear" : "Bloquear";
                 btnIguales.Enabled = grupo() != null && ultimaPiezaClic >= 0 && !trabajandoAnim;
-                btnGenerar.Enabled = listo && !trabajandoAnim && receta.Grupos.Any(g => asignacion.ContainsValue(receta.Grupos.IndexOf(g)));
+                string armado = ResumenArmado();
+                btnArmado.Enabled = listo && !trabajandoAnim;
+                btnArmado.Text = armado != null ? "Quitar armado de Chassis" : "Cargar armado de Chassis…";
+                btnGenerar.Enabled = listo && !trabajandoAnim && (armado != null || receta.Grupos.Any(g => asignacion.ContainsValue(receta.Grupos.IndexOf(g))));
                 btnVivo.Enabled = listo && !trabajandoAnim;
                 GuardarSeleccion();
                 string blend = proyectoAnim != null && receta != null ? Path.Combine(proyectoAnim, "04_BLENDER", receta.Pieza + "_ANIM.blend") : null;
@@ -831,7 +836,8 @@ namespace FlujoAR
                 btnCarpeta.Enabled = proyectoAnim != null && Directory.Exists(proyectoAnim);
                 lblBlender.Text = blenderExe != null ? "Blender: " + Path.GetFileName(Path.GetDirectoryName(blenderExe)) + "  (cambiar)" : "Falta Blender: elige blender.exe";
                 lblBlender.LinkColor = blenderExe != null ? Gris : Rojo;
-                if (listo)
+                if (listo && armado != null) lblInfo.Text = analisis.Piezas.Count + " piezas · " + armado + " (los grupos no se usan)";
+                else if (listo)
                 {
                     int animadas = asignacion.Count, solas = asignacion.Count(p => !receta.Grupos[p.Value].Piezas.Contains(p.Key));
                     lblInfo.Text = analisis.Piezas.Count + " piezas · " + animadas + " en grupos (" + solas + " incluidas solas) · " + (analisis.Piezas.Count - animadas) + " quedan fijas";
@@ -1261,6 +1267,8 @@ namespace FlujoAR
             };
             tip.SetToolTip(lblC, "Para poner la bisagra donde quieras (por ejemplo, vertical en el borde del espaldar): ▶ Vista previa en vivo → Editar");
             btnGenerar.Click += (s, e) => GenerarAnimacion();
+            btnArmado.Click += (s, e) => { CargarOQuitarArmado(); refrescar(); };
+            tip.SetToolTip(btnArmado, "El archivo armado.json que exporta Chassis (Manual de armado → recursos para la animación AR): trae las piezas, los giros sobre los hendidos y el orden de armado. Con él, la animación se arma sola.");
             btnVivo.Click += (s, e) => { guardar(); AbrirVistaEnVivo(); };
             tip.SetToolTip(btnVivo, "Abre la pieza en tu navegador y reproduce el movimiento mientras lo configuras: cada cambio aquí se ve allá al instante.");
             tip.SetToolTip(btnGenerar, "Crea la animación final en Blender: archivo .blend, GLB (Android), USDZ (iPhone) e imágenes de cada paso.");
@@ -1786,6 +1794,59 @@ namespace FlujoAR
             string ruta = Path.Combine(proyectoAnim, "_animador", "seleccion.json");
             if (texto == seleccionEscrita && File.Exists(ruta)) return;
             try { File.WriteAllText(ruta, texto, new UTF8Encoding(false)); seleccionEscrita = texto; } catch { }
+        }
+
+        // ── Armado de Chassis (armado.json en la carpeta del proyecto; formato en docs\ARMADO_JSON.md) ──
+        // Mientras exista, la vista previa y «Generar animación» siguen su secuencia en vez de los grupos.
+        string armadoLeido, armadoTexto;
+        DateTime armadoFecha;
+
+        // «armado de Chassis: 8 pasos», o null si el proyecto no lo tiene
+        string ResumenArmado()
+        {
+            if (proyectoAnim == null) return null;
+            string ruta = Path.Combine(proyectoAnim, "armado.json");
+            if (!File.Exists(ruta)) return null;
+            DateTime fecha = File.GetLastWriteTimeUtc(ruta);
+            if (ruta == armadoLeido && fecha == armadoFecha) return armadoTexto;
+            armadoLeido = ruta; armadoFecha = fecha;
+            try { armadoTexto = "armado de Chassis: " + PasosDeArmado(ruta) + " pasos"; }
+            catch (Exception ex) { armadoTexto = "armado de Chassis con errores (" + ex.Message + ")"; }
+            return armadoTexto;
+        }
+
+        static int PasosDeArmado(string ruta)
+        {
+            var d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(File.ReadAllText(ruta, Encoding.UTF8)) as Dictionary<string, object>;
+            if (d == null || !(d.ContainsKey("unidades") && d["unidades"] is object[]) || !(d.ContainsKey("pasos") && d["pasos"] is object[]) || !(d.ContainsKey("piezas") && d["piezas"] is object[]))
+                throw new Exception("no es un armado de Chassis: le faltan «piezas», «unidades» o «pasos»");
+            return ((object[])d["pasos"]).Length;
+        }
+
+        void CargarOQuitarArmado()
+        {
+            if (proyectoAnim == null) return;
+            string destino = Path.Combine(proyectoAnim, "armado.json");
+            if (File.Exists(destino))
+            {
+                // No se borra: queda al lado, por si se quiere volver a cargar
+                string guardado = Path.Combine(proyectoAnim, "armado_quitado.json");
+                try { File.Copy(destino, guardado, true); File.Delete(destino); }
+                catch (Exception ex) { MostrarEstadoAnim("No se pudo quitar el armado: " + ex.Message, Rojo); return; }
+                MostrarEstadoAnim("Armado de Chassis quitado (quedó guardado como armado_quitado.json). La animación vuelve a usar los grupos.", Naranja);
+                return;
+            }
+            using (var dlg = new OpenFileDialog { Title = "Armado exportado por Chassis", Filter = "Armado de Chassis (*.json)|*.json" })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    int pasos = PasosDeArmado(dlg.FileName);
+                    File.Copy(dlg.FileName, destino, true);
+                    MostrarEstadoAnim("Armado de Chassis cargado: " + pasos + " pasos. Abre ▶ Vista previa en vivo para verlo armarse y luego «Generar animación».", Verde);
+                }
+                catch (Exception ex) { MostrarEstadoAnim("No se pudo cargar el armado: " + ex.Message, Rojo); }
+            }
         }
 
         void GenerarAnimacion()

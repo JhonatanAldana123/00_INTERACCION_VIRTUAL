@@ -158,7 +158,11 @@
   </div>
 
   <div class="abajo">
+    <button id="antPaso" hidden title="Paso anterior (flecha izquierda)">◀  Paso</button>
     <button id="play">Pausa</button>
+    <button id="sigPaso" hidden title="Paso siguiente (flecha derecha)">Paso  ▶</button>
+    <button id="porPasos" hidden title="Se detiene al terminar cada paso; «Paso ▶» sigue con el siguiente">Parar en cada paso</button>
+    <button id="camAuto" hidden class="on" title="La cámara cambia de ángulo en cada paso, como en la grabación. Apágalo para dejarla donde la pongas">Cámara por paso</button>
     <button id="solo" title="Repite solo el paso del grupo elegido en Flujo AR">Solo el grupo elegido</button>
     <input type="range" id="barra" min="0" max="1000" value="0">
     <span id="tiempo">0.0 s</span>
@@ -172,6 +176,7 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { TransformControls } from 'three/addons/controls/TransformControls.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { construir as construirArmado } from './armado.js';
 
     const $ = id => document.getElementById(id);
     const proyecto = new URLSearchParams(location.search).get('p') || '';
@@ -330,12 +335,105 @@
     }
 
     function posar(tt) {
+      if (armado) return posarArmado(tt);
       for (const e of ejes) poner(e, tt < e.ini ? 0 : suave((tt - e.ini) / (e.fin - e.ini)), false);
       const p = pasos.filter(p => tt >= p.inicio).pop();
       $('paso').textContent = !pasos.length ? 'Sin grupos todavía' : !p ? 'Inicio'
         : tt > Math.max(...pasos.map(x => x.fin)) ? 'Lista para exhibir' : `Paso ${pasos.indexOf(p) + 1} · ${p.nombre}`;
       $('tiempo').textContent = `${tt.toFixed(1)} s / ${total.toFixed(1)} s`;
     }
+
+    // ══ Armado por tipología (armado.json de Chassis): ver armado.js ══
+    let armado = null, porPasos = false, camAuto = true, pasoVisto = null, vuelo = null;
+    const FIN_PASO = 0.35;              // lo que se deja ver el paso terminado antes de parar o seguir
+
+    // −1 = piezas sueltas, 0…n−1 = paso, n = armado
+    function indiceDePaso(tt) {
+      if (tt > pasos[pasos.length - 1].fin + FIN_PASO) return pasos.length;
+      let i = -1;
+      pasos.forEach((p, k) => { if (tt >= p.inicio - 0.001) i = k; });
+      return i;
+    }
+
+    function posarArmado(tt) {
+      armado.posar(tt);
+      const i = indiceDePaso(tt), p = pasos[i];
+      $('paso').textContent = i < 0 ? 'Piezas sueltas' : !p ? 'Listo para exhibir' : `Paso ${i + 1} de ${pasos.length} · ${p.nombre}`;
+      $('detalle').textContent = p ? p.texto : armado.resumen;
+      $('tiempo').textContent = `${tt.toFixed(1)} s / ${total.toFixed(1)} s`;
+      if (i !== pasoVisto) {
+        pasoVisto = i;
+        if (camAuto) {
+          const v = armado.vista(i, camara, tt);
+          if (v) vuelo = { k: 0, p0: camara.position.clone(), o0: controles.target.clone(), p1: v.posicion, o1: v.objetivo };
+        }
+      }
+    }
+
+    function volar(dt) {
+      if (!vuelo) return;
+      vuelo.k = Math.min(1, vuelo.k + dt / 0.9);
+      const s = suave(vuelo.k);
+      camara.position.lerpVectors(vuelo.p0, vuelo.p1, s);
+      controles.target.lerpVectors(vuelo.o0, vuelo.o1, s);
+      if (vuelo.k >= 1) vuelo = null;
+    }
+
+    function irAPaso(i) {
+      t = i < 0 ? 0 : pasos[Math.min(i, pasos.length - 1)].inicio;
+      reproduciendo = true;
+      $('play').textContent = 'Pausa';
+    }
+
+    function armarArmado(datos) {
+      desarmar();
+      if (armado) armado.desarmar();
+      const d = modelo.position;       // el modelo se centró al cargarlo: lo mismo para los puntos del armado
+      armado = construirArmado({
+        escena, piezas, padreOriginal, datos,
+        aVector: v => aThree(v).multiplyScalar(0.001),
+        aMundo: p => aThree(p).multiplyScalar(0.001).add(d),
+        aRhino: P => aBlender(P.clone().sub(d)).map(x => x * 1000),
+      });
+      pasos = armado.pasos; total = armado.total;
+      armado.resumen = `Armado de Chassis · ${datos.tipologia || ''} · ${pasos.length} pasos · ${total.toFixed(1)} s`;
+      if (t > total) t = 0;
+      pasoVisto = null;
+      document.body.classList.add('armado');
+      for (const id of ['antPaso', 'sigPaso', 'porPasos', 'camAuto']) $(id).hidden = false;
+      $('solo').hidden = $('btnEditar').hidden = true;
+      $('vivo').innerHTML = armado.avisos.length
+        ? '<b style="color:#FFB454">Avisos</b><br>' + armado.avisos.map(a => a.replace(/</g, '&lt;')).join('<br>')
+        : `Armado cargado desde Chassis<br><b>${armado.animadas}</b> piezas en ${armado.unidades} unidades`;
+    }
+
+    // Para revisar un instante exacto sin esperar a la reproducción: __vista.ir(segundos)
+    window.__vista = {
+      ir(tt) {
+        t = tt; reproduciendo = false; $('play').textContent = 'Seguir';
+        posar(t);
+        if (vuelo) { camara.position.copy(vuelo.p1); controles.target.copy(vuelo.o1); vuelo = null; }
+        controles.update();
+        renderer.render(escena, camara);
+        return $('paso').textContent;
+      },
+      get pasos() { return pasos.map(p => ({ nombre: p.nombre, inicio: +p.inicio.toFixed(2), fin: +p.fin.toFixed(2) })); },
+      get total() { return total; },
+    };
+
+    $('antPaso').onclick = () => {
+      const i = indiceDePaso(t);
+      irAPaso(i >= pasos.length ? pasos.length - 1 : i >= 0 && t > pasos[i].inicio + 0.6 ? i : i - 1);
+    };
+    $('sigPaso').onclick = () => { const i = indiceDePaso(t); irAPaso(i + 1 >= pasos.length ? -1 : i + 1); };
+    $('porPasos').onclick = () => { porPasos = !porPasos; $('porPasos').classList.toggle('on', porPasos); };
+    $('camAuto').onclick = () => { camAuto = !camAuto; $('camAuto').classList.toggle('on', camAuto); if (camAuto) pasoVisto = null; else vuelo = null; };
+    addEventListener('keydown', ev => {
+      if (!armado || ev.target.tagName === 'INPUT') return;
+      if (ev.key === 'ArrowRight') $('sigPaso').click();
+      if (ev.key === 'ArrowLeft') $('antPaso').click();
+      if (ev.key === ' ') { ev.preventDefault(); $('play').click(); }
+    });
 
     // Editando: todo armado, y el grupo que se edita en su posición de inicio (o armado, mientras se marcan puntos)
     function posarEdicion() {
@@ -361,8 +459,18 @@
       if (editando && !probando) posarEdicion();
       else {
         const [a, b] = rango();
-        if (reproduciendo) { t += dt; if (t > b || t < a) { t = a; if (probando) terminarPrueba(); } }
+        if (reproduciendo) {
+          const tAntes = t;
+          t += dt;
+          if (armado && porPasos) {
+            // «Parar en cada paso»: se detiene con el paso recién terminado a la vista
+            const p = pasos.find(p => tAntes < p.fin + FIN_PASO && t >= p.fin + FIN_PASO);
+            if (p) { t = p.fin + FIN_PASO; reproduciendo = false; $('play').textContent = 'Seguir'; }
+          }
+          if (t > b || t < a) { t = a; if (probando) terminarPrueba(); }
+        }
         posar(t);
+        volar(dt);
         $('barra').value = Math.round(1000 * (t - a) / Math.max(0.01, b - a));
       }
       controles.update();
@@ -809,9 +917,18 @@
     });
 
     // ── Carga y actualización en vivo ──
-    let ultimaReceta = '', ultimaSel = '';
+    let ultimaReceta = '', ultimaSel = '', ultimoArmado = '', modelo = null;
     async function revisar() {
       if (arrastrando || pendiente) return;   // no pisar lo que se está ajustando con el gumball
+      // Si el proyecto trae el armado exportado por Chassis, manda él (y se rearma si Chassis lo vuelve a exportar)
+      try {
+        const r = await fetch(base + 'armado.json', { cache: 'no-store' });
+        if (r.ok) {
+          const txt = await r.text();
+          if (txt !== ultimoArmado) { ultimoArmado = txt; armarArmado(JSON.parse(txt.replace(/^﻿/, ''))); }
+          return;
+        }
+      } catch (e) { /* sin armado.json: receta normal del animador */ }
       try {
         const txt = await (await fetch(base + 'animacion.json', { cache: 'no-store' })).text();
         if (txt !== ultimaReceta) {
@@ -837,7 +954,7 @@
 
     try {
       const gltf = await new GLTFLoader().loadAsync(base + '_animador/vista.glb');
-      const modelo = gltf.scene;
+      modelo = gltf.scene;
       // Centrado y apoyado en el piso, como en animador.py
       const caja = new THREE.Box3().setFromObject(modelo);
       const c = caja.getCenter(V(0, 0, 0));
