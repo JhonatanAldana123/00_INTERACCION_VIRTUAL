@@ -11,6 +11,13 @@ Lo leen dos programas que deben dar lo mismo:
 | `herramientas\vista-animador\armado.js` | Vista previa en vivo (navegador) |
 | `scripts\animador.py` (`tiempos_armado`, `emparejar_armado`, `animar_armado`) | «Generar animación»: .blend, .glb y .usdz |
 
+## Dónde dejarlo para que la animación quede preestablecida
+
+Si el archivo está **en la misma carpeta que el `.glb`** y se llama `<nombre del glb>_armado.json`
+(también valen `<nombre del glb>.armado.json` y `armado.json`), Flujo AR lo carga solo al pulsar «Analizar
+pieza» y abre la vista previa con el exhibidor armándose. No hay que pulsar «Cargar armado de Chassis…».
+Si el proyecto ya tiene un armado más reciente (con ajustes hechos en Flujo AR), no se pisa.
+
 ## Coordenadas
 
 Milímetros, en las coordenadas de Rhino del **mueble armado**: frente = −Y, arriba = +Z. El `.glb` que se

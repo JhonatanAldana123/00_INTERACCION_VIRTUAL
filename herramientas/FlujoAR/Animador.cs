@@ -1650,6 +1650,15 @@ namespace FlujoAR
                     analisis = null;
                     ocultas.Clear(); vistasSin = null; claveVistasSin = null;   // las piezas pueden haber cambiado
                     CargarProyectoAnim(nombre, true);
+                    // Si Chassis exportó el armado junto al .glb, la animación ya viene hecha: se carga y se muestra
+                    string junto = analisis == null ? null : ArmadoJuntoA(archivoEntrada);
+                    if (junto != null && TraerArmado(junto))
+                    {
+                        MostrarEstadoAnim("Listo: " + analisis.Piezas.Count + " piezas y el armado de Chassis (" + PasosDeArmado(junto) + " pasos) ya cargado. Se abre la vista previa; si está bien, «Generar animación».", Verde);
+                        VolverAlAnimador();
+                        AbrirVistaEnVivo();
+                        return;
+                    }
                     if (analisis != null)
                         MostrarEstadoAnim("Listo: " + analisis.Piezas.Count + " piezas. Crea un grupo (+ Grupo), haz clic en sus piezas y abre ▶ Vista previa en vivo para ver el movimiento mientras lo configuras.", Verde);
                     VolverAlAnimador();
@@ -1821,6 +1830,37 @@ namespace FlujoAR
             if (d == null || !(d.ContainsKey("unidades") && d["unidades"] is object[]) || !(d.ContainsKey("pasos") && d["pasos"] is object[]) || !(d.ContainsKey("piezas") && d["piezas"] is object[]))
                 throw new Exception("no es un armado de Chassis: le faltan «piezas», «unidades» o «pasos»");
             return ((object[])d["pasos"]).Length;
+        }
+
+        // El armado que Chassis deja al lado del .glb: «<pieza>_armado.json», «<pieza>.armado.json» o «armado.json»
+        static string ArmadoJuntoA(string glb)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(glb), n = Path.GetFileNameWithoutExtension(glb);
+                foreach (string f in new[] { n + "_armado.json", n + ".armado.json", "armado.json" })
+                {
+                    string ruta = Path.Combine(dir, f);
+                    if (!File.Exists(ruta)) continue;
+                    try { PasosDeArmado(ruta); return ruta; } catch { }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        // Lo copia al proyecto. No pisa uno del proyecto más reciente (puede tener ajustes hechos aquí)
+        bool TraerArmado(string origen)
+        {
+            try
+            {
+                string destino = Path.Combine(proyectoAnim, "armado.json");
+                if (File.Exists(destino) && File.GetLastWriteTimeUtc(destino) >= File.GetLastWriteTimeUtc(origen)) return true;
+                if (File.Exists(destino)) File.Copy(destino, Path.Combine(proyectoAnim, "armado_anterior.json"), true);
+                File.Copy(origen, destino, true);
+                return true;
+            }
+            catch { return false; }
         }
 
         void CargarOQuitarArmado()
