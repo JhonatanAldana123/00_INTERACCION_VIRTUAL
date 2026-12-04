@@ -1858,6 +1858,7 @@ namespace FlujoAR
                 if (File.Exists(destino) && File.GetLastWriteTimeUtc(destino) >= File.GetLastWriteTimeUtc(origen)) return true;
                 if (File.Exists(destino)) File.Copy(destino, Path.Combine(proyectoAnim, "armado_anterior.json"), true);
                 File.Copy(origen, destino, true);
+                try { File.Delete(Path.Combine(proyectoAnim, "armado_chassis.json")); } catch { }   // el original pasa a ser este
                 return true;
             }
             catch { return false; }

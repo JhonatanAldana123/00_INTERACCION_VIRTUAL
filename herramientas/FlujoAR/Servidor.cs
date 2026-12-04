@@ -79,6 +79,37 @@ namespace FlujoAR
             }
         }
 
+        // POST /__animador/armado?p=<carpeta del proyecto>[&restaurar=1]: el editor de la vista previa guarda el
+        // armado.json del proyecto (el cuerpo es el archivo entero). La primera vez deja el de Chassis en
+        // armado_chassis.json; «restaurar» lo devuelve. Devuelve null si salió bien.
+        string GuardarArmado(HttpListenerContext ctx)
+        {
+            try
+            {
+                string consulta = ctx.Request.Url.Query;
+                var mp = System.Text.RegularExpressions.Regex.Match(consulta, @"[?&]p=([^&]*)");
+                string p = Uri.UnescapeDataString(mp.Groups[1].Value.Replace("+", " ")).Trim('/');
+                string dir = Path.GetFullPath(Path.Combine(raiz, p.Replace('/', '\\')));
+                if (p == "" || !dir.StartsWith(raiz, StringComparison.OrdinalIgnoreCase) || !File.Exists(Path.Combine(dir, "animacion.json")))
+                    return "Ese proyecto del animador no existe.";
+                string destino = Path.Combine(dir, "armado.json"), original = Path.Combine(dir, "armado_chassis.json");
+                if (System.Text.RegularExpressions.Regex.IsMatch(consulta, @"[?&]restaurar=1"))
+                {
+                    if (!File.Exists(original)) return "Este armado no se ha editado: ya es el de Chassis.";
+                    File.Copy(original, destino, true);
+                    File.SetLastWriteTimeUtc(destino, DateTime.UtcNow);
+                    return null;
+                }
+                string cuerpo;
+                using (var r = new StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8)) cuerpo = r.ReadToEnd();
+                if (!cuerpo.Contains("\"pasos\"") || !cuerpo.Contains("\"unidades\"") || !cuerpo.Contains("\"piezas\"")) return "Datos inválidos.";
+                if (File.Exists(destino) && !File.Exists(original)) File.Copy(destino, original);
+                File.WriteAllText(destino, cuerpo, new System.Text.UTF8Encoding(false));
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        }
+
         void Atender(object estado)
         {
             var ctx = (HttpListenerContext)estado;
@@ -95,6 +126,7 @@ namespace FlujoAR
                         using (var r = new StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8)) cuerpo = r.ReadToEnd();
                         error = AlGuardarAnimacion(cuerpo);
                     }
+                    else if (relativa == "__animador/armado") error = GuardarArmado(ctx);
                     ctx.Response.StatusCode = error == null ? 200 : 400;
                     byte[] respuesta = System.Text.Encoding.UTF8.GetBytes(error ?? "ok");
                     ctx.Response.ContentType = "text/plain; charset=utf-8";

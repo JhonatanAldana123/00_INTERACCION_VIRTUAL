@@ -101,6 +101,22 @@ apliques, uno tras otro), la vista previa hace una toma por pieza: se acerca al 
 queda al otro lado del mueble, pasa a ese lado. No hay que escribir nada: basta con que cada pieza sea su
 propia unidad.
 
+**Lo que añade el editor de la vista previa** (Chassis no necesita escribirlo):
+
+- `"exacta": true` dentro de `camara`: la vista se usa tal cual (posición y objetivo), sin reencuadrar.
+- `camara` dentro de un **movimiento**: desde que empieza ese movimiento, la vista cambia a esa.
+
+## Editar el armado en Flujo AR
+
+En la vista previa en vivo, «✎ Editar armado» abre un panel para: reordenar, duplicar, agregar o quitar
+pasos; cambiar nombre y texto; mover cada pieza con el gumball o fijar su ángulo en cada movimiento; cambiar
+duración y «junto con el anterior»; elegir dónde empieza cada pieza suelta («Piezas sueltas»); y guardar la
+vista de cámara de un paso o de un movimiento («📷 Usar esta vista»).
+
+Cada cambio se guarda en el `armado.json` del proyecto. La primera vez, el archivo de Chassis queda como
+`armado_chassis.json`; «Volver al de Chassis» lo restaura. Solo guarda si la vista previa se abrió desde
+Flujo AR (su servidor local recibe `POST /__animador/armado?p=<proyecto>`).
+
 ### Productos: el último paso
 
 Los productos **se meten al final**, después de los apliques, y solo cuando el exhibidor trae productos.

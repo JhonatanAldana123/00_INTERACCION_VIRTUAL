@@ -27,7 +27,7 @@ export function lineaDeTiempo(a) {
   let t = T.inicio;
   for (const p of a.pasos || []) {
     const paso = { nombre: p.nombre || `Paso ${pasos.length + 1}`, texto: p.texto || '', camara: p.camara || null,
-                   inicio: t, fin: t, unidades: new Set(), tomas: [] };
+                   inicio: t, fin: t, unidades: new Set(), tomas: [], movs: [], cortes: [] };
     let cursor = t, previo = null;
     const porCima = new Map();      // pieza suelta (unidad sin padre que no es el mueble) → lo que se mueve con ella
     for (const m of p.movimientos || []) {
@@ -36,6 +36,9 @@ export function lineaDeTiempo(a) {
       const dur = Math.max(0.1, +(m.duracion ?? 1));
       const ini = m.junto && previo ? previo.ini : cursor;
       const tramo = { ini, fin: ini + dur, de: k.valor, a: m.a };
+      paso.movs.push({ m, tramo });                               // para el editor: qué tramo es cada movimiento
+      // «camara» en un movimiento: desde ahí la vista cambia a esa (la pone el editor de la vista previa)
+      if (m.camara && m.camara.posicion && m.camara.objetivo) paso.cortes.push({ t: ini, camara: m.camara });
       k.tramos.push(tramo);
       k.valor = m.a;
       previo = tramo;
@@ -163,8 +166,13 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
     }
   }
 
+  // Todo en 0 = mueble armado (aunque los pasos, a medio editar, no terminen ahí)
+  function armada() {
+    for (const { nodo, reposo, eje } of canales) { if (eje) nodo.quaternion.identity(); else nodo.position.copy(reposo); }
+  }
+
   function desarmar() {
-    posar(Infinity);
+    armada();
     escena.updateMatrixWorld(true);
     for (const o of colgadas) padreOriginal.get(o).attach(o);
     for (const n of nodos.values()) n.primero.removeFromParent();
@@ -191,18 +199,22 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
   }
 
   // Desde dónde mirar el paso i: la dirección de la cámara grabada, a la distancia que deja ver todo lo que se mueve
-  function vista(i, camara, tActual, j) {
+  // c: número del último cambio de vista alcanzado dentro del paso (−1 = ninguno): ver «cortes»
+  function vista(i, camara, tActual, j, c = -1) {
+    const pasoV = linea.pasos[i];
+    const cam = pasoV ? (c >= 0 && pasoV.cortes[c] ? pasoV.cortes[c].camara : pasoV.camara) : null;
+    // «exacta»: la vista guardada tal cual (posición y objetivo), sin reencuadrar
+    if (cam && cam.exacta && cam.posicion && cam.objetivo) return { objetivo: aMundo(cam.objetivo), posicion: aMundo(cam.posicion) };
     const caja = cajaDe(i, j);
     posar(tActual);
     if (caja.isEmpty()) return null;
     const esfera = caja.getBoundingSphere(new THREE.Sphere());
-    const c = i >= 0 && i < linea.pasos.length ? linea.pasos[i].camara : null;
-    const dir = c && c.posicion && c.objetivo
-      ? aMundo(c.posicion).sub(aMundo(c.objetivo)).normalize()
+    const dir = cam && cam.posicion && cam.objetivo
+      ? aMundo(cam.posicion).sub(aMundo(cam.objetivo)).normalize()
       : new THREE.Vector3(-0.55, 0.42, 0.72).normalize();        // tres cuartos desde el frente
     // Toma de una pieza suelta entre varias (un aplique): si queda al otro lado del mueble, la cámara pasa a ese lado
     const paso = linea.pasos[i];
-    if (paso && paso.tomas.length > 1) {
+    if (paso && paso.tomas.length > 1 && c < 0) {
       const raiz = datos.unidades.find(u => !u.padre);
       const mueble = new THREE.Box3(), pieza = new THREE.Box3();
       posar(Infinity);
@@ -226,6 +238,15 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
     return { objetivo: esfera.center.clone(), posicion: esfera.center.clone().addScaledVector(dir, dist) };
   }
 
-  return { pasos: linea.pasos, total: linea.total, avisos, posar, desarmar, vista,
+  // Para el editor: el nodo de un canal y la caja de una unidad en la pose actual
+  const nodo = (unidad, canal) => (canales.find(x => x.nodo.name === unidad + '/' + canal) || {}).nodo || null;
+  function cajaUnidad(id) {
+    escena.updateMatrixWorld(true);
+    const caja = new THREE.Box3();
+    if (nodos.has(id)) caja.expandByObject(nodos.get(id).primero);
+    return caja;
+  }
+
+  return { pasos: linea.pasos, total: linea.total, avisos, posar, desarmar, vista, linea, nodo, cajaUnidad,
            unidades: datos.unidades.length, animadas: colgadas.length };
 }

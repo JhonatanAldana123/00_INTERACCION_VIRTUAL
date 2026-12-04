@@ -54,16 +54,16 @@
     #cargando { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--fg-dim); text-align: center; padding: 24px; }
     #btnEditar { position: fixed; top: 16px; right: 16px; }
     /* Panel de edición (gumball) */
-    #editor { position: fixed; top: 64px; right: 16px; bottom: 16px; width: 320px; overflow-y: auto;
+    .ed { position: fixed; top: 64px; right: 16px; bottom: 16px; width: 320px; overflow-y: auto;
       background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px; }
-    #editor h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
-    #editor h3 { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-dim); margin: 16px 0 8px; }
-    #editor select { width: 100%; font: inherit; font-size: 13px; color: var(--fg); background: #1E222B; border: 1px solid var(--borde); border-radius: 8px; padding: 7px 8px; }
-    #editor p { font-size: 12px; color: var(--fg-dim); line-height: 1.45; margin-top: 8px; }
-    #editor .fila { display: flex; flex-wrap: wrap; gap: 6px; }
-    #editor .angulo { display: flex; align-items: center; gap: 8px; }
-    #editor input[type=number] { width: 64px; font: inherit; font-size: 13px; color: var(--fg); background: #1E222B; border: 1px solid var(--borde); border-radius: 8px; padding: 5px 6px; text-align: right; }
-    #editor .tabs { margin-top: 10px; }
+    .ed h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+    .ed h3 { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-dim); margin: 16px 0 8px; }
+    .ed select { width: 100%; font: inherit; font-size: 13px; color: var(--fg); background: #1E222B; border: 1px solid var(--borde); border-radius: 8px; padding: 7px 8px; }
+    .ed p { font-size: 12px; color: var(--fg-dim); line-height: 1.45; margin-top: 8px; }
+    .ed .fila { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ed .angulo { display: flex; align-items: center; gap: 8px; }
+    .ed input[type=number] { width: 64px; font: inherit; font-size: 13px; color: var(--fg); background: #1E222B; border: 1px solid var(--borde); border-radius: 8px; padding: 5px 6px; text-align: right; }
+    .ed .tabs { margin-top: 10px; }
     #listaGrupos { display: flex; flex-direction: column; gap: 4px; }
     .grupoFila { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 6px; border-radius: 8px; cursor: pointer; }
     .grupoFila:hover { background: rgba(232,235,244,0.06); }
@@ -73,6 +73,17 @@
     .grupoFila .nombre small { color: var(--fg-dim); }
     .grupoFila button { padding: 2px 7px; font-size: 13px; border-radius: 6px; line-height: 1.3; }
     .grupoFila button.apagado { opacity: 0.35; }
+    .ed input[type=text], .ed textarea { width: 100%; font: inherit; font-size: 13px; color: var(--fg); background: #1E222B; border: 1px solid var(--borde); border-radius: 8px; padding: 6px 8px; resize: vertical; }
+    .ed textarea { margin-top: 6px; }
+    .ed label { font-size: 12px; color: var(--fg-dim); display: flex; align-items: center; gap: 5px; }
+    .lista { display: flex; flex-direction: column; gap: 2px; max-height: 236px; overflow-y: auto; }
+    body.editando.armado #porPasos, body.editando.armado #camAuto { display: none; }
+    .grupoFila .marca { font-size: 11px; color: var(--accent); flex: none; }
+    #editorA { background: rgba(16,19,26,0.97); }
+    #aAvisos { font-size: 12px; color: #FFB454; margin-top: 12px; line-height: 1.4; }
+    #aGuardado { font-size: 12px; margin-top: 8px; min-height: 16px; color: var(--fg-dim); }
+    #aGuardado.ok { color: var(--accent); }
+    #aGuardado.error { color: var(--rojo); }
     #infoPieza { font-size: 12px; margin-top: 10px; min-height: 16px; color: var(--fg); }
     #recuadro { position: fixed; border: 1px dashed var(--accent); background: rgba(0,201,176,0.08); pointer-events: none; }
     #recuadro.quitar { border-color: var(--rojo); background: rgba(255,122,107,0.08); }
@@ -95,7 +106,7 @@
   </div>
   <button id="btnEditar" title="Gumball: poner bisagras, elegir el ángulo de inicio o de dónde llega cada pieza">✎  Editar movimiento</button>
 
-  <div id="editor" hidden>
+  <div id="editor" class="ed" hidden>
     <h2>Editar</h2>
     <select id="selGrupo"></select>
     <div class="fila tabs">
@@ -157,6 +168,82 @@
     <div id="guardado"></div>
   </div>
 
+  <!-- Editor del armado de Chassis: pasos, movimientos de las piezas y vistas de cámara -->
+  <div id="editorA" class="ed" hidden>
+    <h2>Editar armado</h2>
+    <h3>Pasos</h3>
+    <div id="aPasos" class="lista"></div>
+    <div class="fila" style="margin-top:8px">
+      <button class="chico" id="aMasPaso" title="Agrega un paso vacío después del elegido">+ Paso</button>
+      <button class="chico" id="aDupPaso">Duplicar</button>
+      <button class="chico" id="aSubePaso" title="Antes">↑</button>
+      <button class="chico" id="aBajaPaso" title="Después">↓</button>
+      <button class="chico" id="aQuitaPaso">Quitar</button>
+    </div>
+
+    <div id="aPasoProps">
+      <h3>Este paso</h3>
+      <input type="text" id="aNombre" placeholder="Nombre del paso">
+      <textarea id="aTexto" rows="2" placeholder="Instrucción que se muestra"></textarea>
+      <h3>Vista del paso</h3>
+      <div class="fila">
+        <button class="chico prim" id="aCam" title="Gira y acerca la vista como la quieres y pulsa aquí">📷  Usar esta vista</button>
+        <button class="chico" id="aCamVer">Ver</button>
+        <button class="chico" id="aCamAuto" title="La vista la calcula el animador para que se vea todo lo que se mueve">Automática</button>
+      </div>
+      <p id="aCamInfo"></p>
+    </div>
+
+    <h3 id="aMovsTit">Movimientos del paso</h3>
+    <div id="aMovs" class="lista"></div>
+    <div class="fila" id="aNuevo" style="margin-top:8px; flex-wrap:nowrap">
+      <select id="aNuevoCanal"></select>
+      <button class="chico" id="aMasMov">+ Mover</button>
+    </div>
+
+    <div id="aMovProps" hidden>
+      <h3 id="aMovTit">Movimiento elegido</h3>
+      <div id="aGiro">
+        <div class="angulo">
+          <input type="range" id="aRng" min="-180" max="180" step="1">
+          <input type="number" id="aNum" min="-720" max="720" step="1"><span>°</span>
+        </div>
+        <p>La pieza se muestra donde <b>queda</b> al terminar este movimiento. 0° es armada.</p>
+      </div>
+      <div id="aTras">
+        <div class="angulo">
+          <span>X</span><input type="number" id="aX" step="1"><span>Y</span><input type="number" id="aY" step="1"><span>Z</span><input type="number" id="aZ" step="1">
+        </div>
+        <div class="fila" style="margin-top:8px"><button class="chico" id="aEnSitio" title="La deja en su lugar del mueble armado">Llevar a su sitio</button></div>
+        <p>Arrastra las flechas para dejar la pieza donde <b>queda</b> al terminar este movimiento (mm desde su sitio; 0, 0, 0 es armada).</p>
+      </div>
+      <div id="aTiempos">
+        <div class="angulo" style="margin-top:10px">
+          <span>Dura</span><input type="number" id="aDur" min="0.1" max="20" step="0.1"><span>s</span>
+          <label><input type="checkbox" id="aJunto"> junto con el anterior</label>
+        </div>
+        <div class="fila" style="margin-top:10px">
+          <button class="chico" id="aMovCam" title="Desde este movimiento la cámara pasa a la vista que tienes ahora">📷  Cambiar de vista aquí</button>
+          <button class="chico" id="aMovCamNo">Quitar vista</button>
+        </div>
+        <div class="fila" style="margin-top:8px">
+          <button class="chico" id="aSubeMov" title="Antes">↑</button>
+          <button class="chico" id="aBajaMov" title="Después">↓</button>
+          <button class="chico" id="aQuitaMov">Quitar movimiento</button>
+        </div>
+      </div>
+    </div>
+
+    <h3>Probar</h3>
+    <div class="fila">
+      <button class="chico prim" id="aProbar">▶  Este paso</button>
+      <button class="chico" id="aTodo">▶  Todo</button>
+      <button class="chico" id="aChassis" title="Descarta los cambios y vuelve al armado que exportó Chassis">Volver al de Chassis</button>
+    </div>
+    <div id="aAvisos"></div>
+    <div id="aGuardado"></div>
+  </div>
+
   <div class="abajo">
     <button id="antPaso" hidden title="Paso anterior (flecha izquierda)">◀  Paso</button>
     <button id="play">Pausa</button>
@@ -176,7 +263,7 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { TransformControls } from 'three/addons/controls/TransformControls.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-    import { construir as construirArmado } from './armado.js';
+    import { construir as construirArmado, valorEn } from './armado.js';
 
     const $ = id => document.getElementById(id);
     const proyecto = new URLSearchParams(location.search).get('p') || '';
@@ -344,6 +431,8 @@
     }
 
     // ══ Armado por tipología (armado.json de Chassis): ver armado.js ══
+    let datosA = null;                  // el armado.json en memoria (lo cambia el editor)
+    const edA = { activo: false, paso: 0, mov: -1, probando: false, hasta: 0, volar: false, arr: null };
     let armado = null, porPasos = false, camAuto = true, pasoVisto = null, vuelo = null;
     const FIN_PASO = 0.35;              // lo que se deja ver el paso terminado antes de parar o seguir
 
@@ -363,11 +452,16 @@
       $('tiempo').textContent = `${tt.toFixed(1)} s / ${total.toFixed(1)} s`;
       let j = 0;                        // toma dentro del paso: una por pieza suelta (cada aplique)
       if (p) p.tomas.forEach((x, k) => { if (tt >= x.inicio - 0.001) j = k; });
-      const clave = i + '/' + j;
-      if (clave !== pasoVisto) {
+      let c = -1;                       // cambio de vista dentro del paso (lo pone el editor en un movimiento)
+      if (p) p.cortes.forEach((x, k) => { if (tt >= x.t - 0.001) c = k; });
+      const clave = i + '/' + j + '/' + c;
+      const volarYa = edA.volar;
+      edA.volar = false;
+      if (clave !== pasoVisto || volarYa) {
         pasoVisto = clave;
-        if (camAuto) {
-          const v = armado.vista(i, camara, tt, j);
+        // editando, la cámara es tuya: solo vuela al elegir un paso o al probar
+        if (camAuto && (!edA.activo || edA.probando || volarYa)) {
+          const v = armado.vista(i, camara, tt, j, c);
           if (v) vuelo = { k: 0, p0: camara.position.clone(), o0: controles.target.clone(), p1: v.posicion, o1: v.objetivo };
         }
       }
@@ -389,6 +483,7 @@
     }
 
     function armarArmado(datos) {
+      datosA = datos;
       desarmar();
       if (armado) armado.desarmar();
       const d = modelo.position;       // el modelo se centró al cargarlo: lo mismo para los puntos del armado
@@ -401,13 +496,16 @@
       pasos = armado.pasos; total = armado.total;
       armado.resumen = `Armado de Chassis · ${datos.tipologia || ''} · ${pasos.length} pasos · ${total.toFixed(1)} s`;
       if (t > total) t = 0;
-      pasoVisto = null;
+      if (!edA.activo) pasoVisto = null;
       document.body.classList.add('armado');
       for (const id of ['antPaso', 'sigPaso', 'porPasos', 'camAuto']) $(id).hidden = false;
-      $('solo').hidden = $('btnEditar').hidden = true;
+      $('solo').hidden = true;
+      $('btnEditar').textContent = '✎  Editar armado';
+      $('btnEditar').title = 'Cambiar pasos, mover piezas y elegir la vista de cada paso';
       $('vivo').innerHTML = armado.avisos.length
         ? '<b style="color:#FFB454">Avisos</b><br>' + armado.avisos.map(a => a.replace(/</g, '&lt;')).join('<br>')
         : `Armado cargado desde Chassis<br><b>${armado.animadas}</b> piezas en ${armado.unidades} unidades`;
+      if (edA.activo) alRearmarA();
     }
 
     // Para revisar un instante exacto sin esperar a la reproducción: __vista.ir(segundos)
@@ -422,6 +520,7 @@
       },
       get pasos() { return pasos.map(p => ({ nombre: p.nombre, inicio: +p.inicio.toFixed(2), fin: +p.fin.toFixed(2) })); },
       get total() { return total; },
+      get mango() { const v = mango.position.clone().project(camara); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; },
     };
 
     $('antPaso').onclick = () => {
@@ -432,7 +531,7 @@
     $('porPasos').onclick = () => { porPasos = !porPasos; $('porPasos').classList.toggle('on', porPasos); };
     $('camAuto').onclick = () => { camAuto = !camAuto; $('camAuto').classList.toggle('on', camAuto); if (camAuto) pasoVisto = null; else vuelo = null; };
     addEventListener('keydown', ev => {
-      if (!armado || ev.target.tagName === 'INPUT') return;
+      if (!armado || edA.activo || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
       if (ev.key === 'ArrowRight') $('sigPaso').click();
       if (ev.key === 'ArrowLeft') $('antPaso').click();
       if (ev.key === ' ') { ev.preventDefault(); $('play').click(); }
@@ -470,6 +569,7 @@
             const p = pasos.find(p => tAntes < p.fin + FIN_PASO && t >= p.fin + FIN_PASO);
             if (p) { t = p.fin + FIN_PASO; reproduciendo = false; $('play').textContent = 'Seguir'; }
           }
+          if (edA.probando && t >= edA.hasta) { t = edA.hasta; finPruebaA(); }
           if (t > b || t < a) { t = a; if (probando) terminarPrueba(); }
         }
         posar(t);
@@ -479,13 +579,17 @@
       controles.update();
       renderer.render(escena, camara);
     });
-    $('play').onclick = () => { reproduciendo = !reproduciendo; $('play').textContent = reproduciendo ? 'Pausa' : 'Seguir'; };
+    $('play').onclick = () => {
+      reproduciendo = !reproduciendo; $('play').textContent = reproduciendo ? 'Pausa' : 'Seguir';
+      if (edA.activo) { if (reproduciendo) { edA.probando = true; edA.hasta = total - 0.05; ubicarMango(); } else finPruebaA(); }
+    };
     $('solo').onclick = () => { soloGrupo = !soloGrupo; $('solo').classList.toggle('on', soloGrupo); t = rango()[0]; };
     $('barra').oninput = () => {
       const [a, b] = rango();
       t = a + (b - a) * $('barra').value / 1000;
       reproduciendo = false;
       $('play').textContent = 'Seguir';
+      if (edA.activo) { edA.probando = false; gumball.detach(); }   // mirando otro instante: el gumball vuelve al elegir un movimiento
     };
 
     // ══ Edición con gumball ══════════════════════════════════════
@@ -505,10 +609,12 @@
     gumball.addEventListener('dragging-changed', ev => {
       controles.enabled = !ev.value;
       arrastrando = ev.value;
+      if (armado) { arrastreA(ev.value); return; }
       if (!ev.value) guardarPronto();
     });
     let arrastrando = false;
     gumball.addEventListener('objectChange', () => {
+      if (armado) { cambioMangoA(); return; }
       const e = ejeEdit();
       if (!e) return;
       if (gumball.object === manija) {
@@ -575,6 +681,7 @@
     }
 
     $('btnEditar').onclick = () => {
+      if (armado) { alternarEdA(); return; }
       editando = !editando;
       document.body.classList.toggle('editando', editando);
       $('btnEditar').classList.toggle('on', editando);
@@ -919,6 +1026,309 @@
       else if ((ev.key === 'h' || ev.key === 'H') && encima) { ocultas.add(encima); encima = null; pintar(); }
     });
 
+    // ══ Editor del armado de Chassis ═════════════════════════════════
+    // Cambia el armado.json en memoria (datosA), lo vuelve a armar y lo guarda en el proyecto (POST /__animador/armado).
+    // Paso −1 = «Piezas sueltas»: ahí se edita dónde empieza cada pieza (el «inicio» de cada canal).
+    const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const mango = new THREE.Object3D();         // lo que arrastra el gumball: el centro de la pieza elegida
+    escena.add(mango);
+    const ceroDe = c => c.tipo === 'giro' ? 0 : [0, 0, 0];
+    const unidadA = id => datosA.unidades.find(u => u.id === id);
+    const canalA = (u, id) => u && (u.canales || []).find(c => c.id === id);
+    const iniciosA = () => datosA.unidades.flatMap(u => (u.canales || []).map(c => ({ u, c })));
+    const nombreMm = v => '[' + v.map(x => Math.round(x)).join(', ') + ']';
+    const enCero = v => [].concat(v).every(x => Math.abs(x) < 1e-6);
+
+    // Lo que se está editando: un movimiento de un paso, o el inicio de un canal
+    function objetivoA() {
+      if (!datosA) return null;
+      if (edA.paso < 0) {
+        const x = iniciosA()[edA.mov];
+        return x ? { u: x.u, c: x.c, m: null, t: 0, get: () => x.c.inicio ?? ceroDe(x.c), set: v => { x.c.inicio = v; } } : null;
+      }
+      const p = datosA.pasos[edA.paso], m = p && (p.movimientos || [])[edA.mov];
+      const u = m && unidadA(m.unidad), c = canalA(u, m && m.canal);
+      if (!c) return null;
+      const lp = armado.linea.pasos[edA.paso], mv = lp && lp.movs.find(x => x.m === m);
+      return { u, c, m, t: mv ? mv.tramo.fin : lp ? lp.fin : 0, get: () => m.a, set: v => { m.a = v; } };
+    }
+
+    function textoMov(m) {
+      const u = unidadA(m.unidad), c = canalA(u, m.canal);
+      if (!c) return `${m.unidad} · ${m.canal} (no existe)`;
+      const n = u.nombre || u.id;
+      if (c.tipo === 'giro') return enCero(m.a) ? `${n} · gira a su sitio` : `${n} · gira a ${Math.round(m.a)}°`;
+      return enCero(m.a) ? `${n} · llega a su sitio` : `${n} · se mueve a ${nombreMm(m.a)}`;
+    }
+
+    function pintarEdA() {
+      if (!edA.activo || !datosA) return;
+      const ps = datosA.pasos;
+      edA.paso = Math.max(-1, Math.min(edA.paso, ps.length - 1));
+      const p = edA.paso >= 0 ? ps[edA.paso] : null;
+      const filas = [`<div class="grupoFila${edA.paso < 0 ? ' actual' : ''}" data-p="-1"><span class="nombre">Piezas sueltas <small>dónde empieza cada una</small></span></div>`]
+        .concat(ps.map((x, i) => `<div class="grupoFila${i === edA.paso ? ' actual' : ''}" data-p="${i}">
+          <span class="nombre">${i + 1}. ${esc(x.nombre)} <small>${(x.movimientos || []).length} mov.</small></span>
+          ${x.camara && x.camara.exacta ? '<span class="marca" title="Tiene vista guardada">📷</span>' : ''}</div>`));
+      $('aPasos').innerHTML = filas.join('');
+      for (const id of ['aDupPaso', 'aSubePaso', 'aBajaPaso', 'aQuitaPaso']) $(id).disabled = !p;
+      $('aPasoProps').hidden = !p;
+      $('aNuevo').hidden = !p;
+      if (p) {
+        if (document.activeElement !== $('aNombre')) $('aNombre').value = p.nombre || '';
+        if (document.activeElement !== $('aTexto')) $('aTexto').value = p.texto || '';
+        $('aCamInfo').textContent = p.camara && p.camara.exacta ? 'Vista guardada: la cámara va exactamente ahí en este paso.'
+          : p.camara ? 'Vista de Chassis: se usa su ángulo y la distancia se ajusta sola.' : 'Vista automática.';
+        $('aNuevoCanal').innerHTML = iniciosA().map(({ u, c }) =>
+          `<option value="${esc(u.id)}/${esc(c.id)}">${esc(u.nombre || u.id)} · ${c.tipo === 'giro' ? 'girar' : 'mover'} (${esc(c.id)})</option>`).join('');
+      }
+      // Movimientos (o, en «Piezas sueltas», el inicio de cada canal)
+      $('aMovsTit').textContent = p ? 'Movimientos del paso' : 'Dónde empieza cada pieza';
+      const movs = p ? (p.movimientos || []).map((m, k) => `<div class="grupoFila${k === edA.mov ? ' actual' : ''}" data-m="${k}">
+          <span class="nombre">${m.junto ? '⤷ ' : ''}${esc(textoMov(m))} <small>${(+(m.duracion ?? 1)).toFixed(1)} s</small></span>
+          ${m.camara ? '<span class="marca" title="Aquí cambia la vista">📷</span>' : ''}</div>`)
+        : iniciosA().map(({ u, c }, k) => `<div class="grupoFila${k === edA.mov ? ' actual' : ''}" data-m="${k}">
+          <span class="nombre">${esc(u.nombre || u.id)} <small>${c.tipo === 'giro' ? Math.round(c.inicio ?? 0) + '°' : nombreMm(c.inicio ?? [0, 0, 0])} · ${esc(c.id)}</small></span></div>`);
+      $('aMovs').innerHTML = movs.join('') || '<p>Este paso no mueve nada todavía. Elige una pieza abajo y pulsa «+ Mover».</p>';
+      const o = objetivoA();
+      $('aMovProps').hidden = !o;
+      if (o) {
+        $('aMovTit').textContent = (o.u.nombre || o.u.id) + (o.m ? ' · dónde queda' : ' · dónde empieza');
+        $('aGiro').hidden = o.c.tipo !== 'giro';
+        $('aTras').hidden = o.c.tipo !== 'traslado';
+        $('aTiempos').hidden = !o.m;
+        valoresEdA(o);
+        if (o.m) {
+          if (document.activeElement !== $('aDur')) $('aDur').value = +(o.m.duracion ?? 1);
+          $('aJunto').checked = !!o.m.junto;
+          $('aJunto').disabled = edA.mov === 0;
+          $('aMovCamNo').disabled = !o.m.camara;
+        }
+      }
+      $('aAvisos').innerHTML = armado.avisos.map(esc).join('<br>');
+    }
+
+    // Solo los números del movimiento elegido (mientras se arrastra no se repinta todo el panel)
+    function valoresEdA(o) {
+      const v = o.get();
+      if (o.c.tipo === 'giro') {
+        if (document.activeElement !== $('aNum')) $('aNum').value = Math.round(v * 10) / 10;
+        $('aRng').value = Math.max(-180, Math.min(180, v));
+      } else ['aX', 'aY', 'aZ'].forEach((id, k) => { if (document.activeElement !== $(id)) $(id).value = Math.round(v[k] * 10) / 10; });
+    }
+
+    // El gumball se pone en el centro de la pieza elegida, en la pose que se está editando
+    function ubicarMango() {
+      const o = edA.activo && !edA.probando ? objetivoA() : null;
+      if (!o || o.c.tipo !== 'traslado') { if (gumball.object) gumball.detach(); return; }
+      armado.posar(t);
+      if (!arrastrando) {
+        const caja = armado.cajaUnidad(o.u.id);
+        if (caja.isEmpty()) { gumball.detach(); return; }
+        caja.getCenter(mango.position);
+      }
+      if (gumball.object !== mango) { gumball.attach(mango); gumball.setMode('translate'); }
+      gumball.showX = gumball.showY = gumball.showZ = true;
+    }
+
+    function elegirA(paso, mov, volar = true) {
+      edA.paso = paso; edA.mov = mov; edA.probando = false;
+      reproduciendo = false; $('play').textContent = 'Seguir';
+      $('aProbar').textContent = '▶  Este paso';
+      const o = objetivoA(), lp = armado.linea.pasos[paso];
+      t = o ? o.t : lp ? lp.fin : 0;
+      edA.volar = volar;
+      pintarEdA();
+      ubicarMango();
+    }
+
+    // Después de volver a armar (un cambio propio, o Chassis exportó de nuevo)
+    function alRearmarA() {
+      const o = objetivoA();
+      if (!edA.probando && o) t = o.t;
+      pintarEdA();
+      ubicarMango();
+    }
+
+    // Aplica un cambio hecho en datosA: rearma, deja la pieza a la vista y guarda
+    function cambioA(repintar = true) {
+      const act = edA.activo;
+      edA.activo = false;                 // armarArmado no debe repintar dos veces
+      armarArmado(datosA);
+      edA.activo = act;
+      const o = objetivoA();
+      if (!edA.probando && o) t = o.t;
+      else if (!edA.probando) { const lp = armado.linea.pasos[edA.paso]; t = lp ? lp.fin : 0; }
+      if (repintar) pintarEdA(); else if (o) valoresEdA(o);
+      ubicarMango();
+      guardarA();
+    }
+
+    function alternarEdA() {
+      edA.activo = !edA.activo;
+      document.body.classList.toggle('editando', edA.activo);
+      $('btnEditar').classList.toggle('on', edA.activo);
+      $('editorA').hidden = !edA.activo;
+      if (edA.activo) {
+        const i = indiceDePaso(t);
+        elegirA(Math.max(-1, Math.min(i, pasos.length - 1)), -1);
+      } else { edA.probando = false; gumball.detach(); pasoVisto = null; }
+    }
+
+    // ── Arrastre con el gumball ──
+    function arrastreA(empieza) {
+      const o = objetivoA();
+      if (empieza) edA.arr = o && o.c.tipo === 'traslado' ? { p0: mango.position.clone(), v0: [...o.get()] } : null;
+      else { edA.arr = null; pintarEdA(); guardarA(); }
+    }
+    function cambioMangoA() {
+      const o = objetivoA(), nodo = o && armado.nodo(o.u.id, o.c.id);
+      if (!edA.arr || !nodo) return;
+      // el traslado se escribe en el sistema del padre del canal (con todo armado)
+      const d = mango.position.clone().sub(edA.arr.p0)
+        .applyQuaternion(nodo.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const mm = aBlender(d).map(x => x * 1000);
+      o.set(edA.arr.v0.map((x, k) => +(x + mm[k]).toFixed(1)));
+      cambioA(false);
+    }
+
+    // ── Guardar ──
+    let tempA = null;
+    function avisarA(texto, clase) { $('aGuardado').textContent = texto; $('aGuardado').className = clase || ''; }
+    function guardarA() {
+      pendiente = true;
+      clearTimeout(tempA);
+      tempA = setTimeout(async () => {
+        if (arrastrando) return;          // se guarda al soltar
+        const txt = JSON.stringify(datosA, null, 1);
+        try {
+          const r = await fetch('/__animador/armado?p=' + encodeURIComponent(proyecto), { method: 'POST', body: txt });
+          if (!r.ok) throw new Error(r.status === 400 ? await r.text() : 'abre la vista previa desde Flujo AR para poder guardar.');
+          ultimoArmado = txt;
+          avisarA('✓ Guardado en el proyecto · ' + new Date().toLocaleTimeString(), 'ok');
+        } catch (err) { avisarA('No se guardó: ' + err.message, 'error'); }
+        finally { pendiente = false; }
+      }, 350);
+    }
+
+    // ── Pasos ──
+    $('aPasos').onclick = ev => { const f = ev.target.closest('[data-p]'); if (f) elegirA(+f.dataset.p, -1); };
+    $('aMovs').onclick = ev => { const f = ev.target.closest('[data-m]'); if (f) elegirA(edA.paso, +f.dataset.m, false); };
+    $('aNombre').oninput = () => { const p = datosA.pasos[edA.paso]; if (!p) return; p.nombre = $('aNombre').value; cambioA(); };
+    $('aTexto').oninput = () => { const p = datosA.pasos[edA.paso]; if (!p) return; p.texto = $('aTexto').value; cambioA(); };
+    $('aMasPaso').onclick = () => {
+      datosA.pasos.splice(edA.paso + 1, 0, { nombre: 'Paso nuevo', texto: '', movimientos: [] });
+      edA.paso++; edA.mov = -1;
+      cambioA();
+    };
+    $('aDupPaso').onclick = () => {
+      const p = datosA.pasos[edA.paso];
+      if (!p) return;
+      const copia = JSON.parse(JSON.stringify(p));
+      copia.nombre = (p.nombre || 'Paso') + ' (copia)';
+      datosA.pasos.splice(edA.paso + 1, 0, copia);
+      edA.paso++; edA.mov = -1;
+      cambioA();
+    };
+    function moverPasoA(d) {
+      const i = edA.paso, j = i + d;
+      if (i < 0 || j < 0 || j >= datosA.pasos.length) return;
+      [datosA.pasos[i], datosA.pasos[j]] = [datosA.pasos[j], datosA.pasos[i]];
+      edA.paso = j; edA.mov = -1;
+      cambioA();
+    }
+    $('aSubePaso').onclick = () => moverPasoA(-1);
+    $('aBajaPaso').onclick = () => moverPasoA(1);
+    $('aQuitaPaso').onclick = () => {
+      const p = datosA.pasos[edA.paso];
+      if (!p || !confirm(`¿Quitar el paso «${p.nombre}» con sus ${(p.movimientos || []).length} movimientos?`)) return;
+      datosA.pasos.splice(edA.paso, 1);
+      edA.paso = Math.min(edA.paso, datosA.pasos.length - 1); edA.mov = -1;
+      cambioA();
+    };
+
+    // ── Vistas de cámara: se guardan en mm de Rhino, como todo el armado ──
+    const vistaActual = () => {
+      const d = modelo.position;
+      const mm = P => aBlender(P.clone().sub(d)).map(x => Math.round(x * 1000));
+      return { posicion: mm(camara.position), objetivo: mm(controles.target), exacta: true };
+    };
+    $('aCam').onclick = () => { const p = datosA.pasos[edA.paso]; if (!p) return; p.camara = vistaActual(); cambioA(); };
+    $('aCamAuto').onclick = () => { const p = datosA.pasos[edA.paso]; if (!p) return; delete p.camara; cambioA(); edA.volar = true; };
+    $('aCamVer').onclick = () => { edA.volar = true; };
+    $('aMovCam').onclick = () => { const o = objetivoA(); if (!o || !o.m) return; o.m.camara = vistaActual(); cambioA(); };
+    $('aMovCamNo').onclick = () => { const o = objetivoA(); if (!o || !o.m) return; delete o.m.camara; cambioA(); };
+
+    // ── Movimientos ──
+    $('aMasMov').onclick = () => {
+      const p = datosA.pasos[edA.paso], [unidad, canal] = $('aNuevoCanal').value.split('/');
+      const k = armado.linea.canales.get(unidad + '/' + canal), lp = armado.linea.pasos[edA.paso];
+      if (!p || !k) return;
+      // empieza donde la pieza está al final del paso: no se mueve hasta que la arrastres o cambies el ángulo
+      const v = valorEn(k, lp.fin);
+      (p.movimientos = p.movimientos || []).push({ unidad, canal, a: Array.isArray(v) ? v.map(x => +x.toFixed(1)) : +v.toFixed(1), duracion: 1 });
+      edA.mov = p.movimientos.length - 1;
+      cambioA();
+    };
+    function fijarA(v) {
+      const o = objetivoA();
+      if (!o || [].concat(v).some(x => !Number.isFinite(x))) return;
+      o.set(v);
+      cambioA(false);
+      clearTimeout(fijarA.t);
+      fijarA.t = setTimeout(pintarEdA, 600);      // el letrero de la lista, cuando se deja de mover
+    }
+    $('aRng').oninput = () => fijarA(+$('aRng').value);
+    $('aNum').onchange = () => fijarA(+$('aNum').value);
+    for (const id of ['aX', 'aY', 'aZ']) $(id).onchange = () => fijarA([+$('aX').value, +$('aY').value, +$('aZ').value]);
+    $('aEnSitio').onclick = () => fijarA([0, 0, 0]);
+    $('aDur').onchange = () => { const o = objetivoA(); if (!o || !o.m) return; o.m.duracion = Math.max(0.1, +$('aDur').value || 1); cambioA(); };
+    $('aJunto').onchange = () => { const o = objetivoA(); if (!o || !o.m) return; if ($('aJunto').checked) o.m.junto = true; else delete o.m.junto; cambioA(); };
+    function moverMovA(d) {
+      const p = datosA.pasos[edA.paso], i = edA.mov, j = i + d;
+      if (!p || i < 0 || j < 0 || j >= p.movimientos.length) return;
+      [p.movimientos[i], p.movimientos[j]] = [p.movimientos[j], p.movimientos[i]];
+      edA.mov = j;
+      cambioA();
+    }
+    $('aSubeMov').onclick = () => moverMovA(-1);
+    $('aBajaMov').onclick = () => moverMovA(1);
+    $('aQuitaMov').onclick = () => {
+      const p = datosA.pasos[edA.paso];
+      if (!p || edA.mov < 0) return;
+      p.movimientos.splice(edA.mov, 1);
+      edA.mov = -1;
+      cambioA();
+    };
+
+    // ── Probar ──
+    function probarA(desde, hasta) {
+      edA.probando = true; edA.hasta = hasta;
+      gumball.detach();
+      t = Math.max(0, desde); reproduciendo = true; $('play').textContent = 'Pausa';
+      edA.volar = true;
+      $('aProbar').textContent = '■  Volver a editar';
+    }
+    function finPruebaA() {
+      if (!edA.activo) { edA.probando = false; return; }
+      elegirA(edA.paso, edA.mov, false);
+    }
+    $('aProbar').onclick = () => {
+      if (edA.probando) return finPruebaA();
+      const lp = armado.linea.pasos[edA.paso];
+      if (lp) probarA(lp.inicio, lp.fin + FIN_PASO); else probarA(0, Math.min(total, 1.5));
+    };
+    $('aTodo').onclick = () => probarA(0, total - 0.05);
+    $('aChassis').onclick = async () => {
+      if (!confirm('¿Descartar todos los cambios y volver al armado que exportó Chassis?')) return;
+      try {
+        const r = await fetch('/__animador/armado?restaurar=1&p=' + encodeURIComponent(proyecto), { method: 'POST' });
+        if (!r.ok) throw new Error(r.status === 400 ? await r.text() : 'abre la vista previa desde Flujo AR.');
+        avisarA('Armado de Chassis restaurado.', 'ok');
+        edA.mov = -1;
+      } catch (err) { avisarA('No se pudo: ' + err.message, 'error'); }
+    };
+
     // ── Carga y actualización en vivo ──
     let ultimaReceta = '', ultimaSel = '', ultimoArmado = '', modelo = null;
     async function revisar() {
@@ -928,6 +1338,7 @@
         const r = await fetch(base + 'armado.json', { cache: 'no-store' });
         if (r.ok) {
           const txt = await r.text();
+          if (pendiente || arrastrando) return;
           if (txt !== ultimoArmado) { ultimoArmado = txt; armarArmado(JSON.parse(txt.replace(/^﻿/, ''))); }
           return;
         }
