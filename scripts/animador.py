@@ -364,6 +364,16 @@ def leer_armado(proyecto):
         return json.load(f)
 
 
+def aparece_tarde(u):
+    """«aparece»: true = la unidad está oculta hasta su primer movimiento. Si no se dice, lo hacen los productos."""
+    v = u.get('aparece')
+    return bool(v) if v is not None else u['id'].lower().startswith('producto')
+
+
+def T_INICIO_ARMADO(a):
+    return dict(TIEMPOS_ARMADO, **a.get('tiempos', {}))['inicio']
+
+
 def tiempos_armado(a):
     """Tramos de cada canal y pasos. Igual que lineaDeTiempo() de armado.js."""
     T = dict(TIEMPOS_ARMADO, **a.get('tiempos', {}))
@@ -455,6 +465,7 @@ def animar_armado(a, ps, corr, nuevo_eje, soltar):
                 continue             # primero el padre
             pendientes.remove(u)
             padre = nodos.get(u.get('padre'))
+            primero = None
             for c in (u.get('canales') or [{'id': '_', 'tipo': 'traslado'}]):
                 giro = c['tipo'] == 'giro'
                 reposo = punto(c['punto']) if giro else Vector((0, 0, 0))
@@ -476,8 +487,17 @@ def animar_armado(a, ps, corr, nuevo_eje, soltar):
                     for f, v in claves:
                         e.location = reposo + vector(v)
                         e.keyframe_insert('location', frame=f)
+                if primero is None:
+                    primero = e
                 padre = (e, reposo)
             nodos[u['id']] = padre
+            # Oculta hasta su primer movimiento (los productos): escala mínima, como «aparece» de los grupos
+            inis = [tr['ini'] for c in u.get('canales', []) for tr in canales[(u['id'], c['id'])]['tramos']]
+            f0 = fotograma(min(inis)) if inis else 1
+            if aparece_tarde(u) and primero is not None and f0 > fotograma(T_INICIO_ARMADO(a)):
+                for f, s in ((1, MINIMA), (f0 - 1, MINIMA), (f0, 1.0)):
+                    primero.scale = (s, s, s)
+                    primero.keyframe_insert('scale', frame=f)
         if not pendientes:
             break
     usados = set()

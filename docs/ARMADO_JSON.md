@@ -127,6 +127,11 @@ Quien exporta debe:
 - Añadir un último paso «Productos» que lleve esos canales a 0.
 - Si no hay productos, no escribir ni las unidades ni el paso.
 
+**Los productos no se ven mientras se arma el mueble**: quedan ocultos y aparecen cuando empieza su primer
+movimiento (el paso «Productos»). Lo hace solo toda unidad cuyo `id` empiece por `producto`. Para cualquier
+otra unidad se puede pedir con `"aparece": true`, o evitarlo en un producto con `"aparece": false`. En el
+`.glb` y el `.usdz` se logra con escala 0,001 → 1 (igual que «aparece» de los grupos).
+
 Ojo: un producto que venga en el `.glb` y **no** esté en `piezas` viaja pegado al entrepaño que lo sostiene
 (aparecería desde el comienzo, dentro de la pila de bandejas). Por eso deben ir listados.
 

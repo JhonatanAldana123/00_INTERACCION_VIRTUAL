@@ -60,8 +60,18 @@ export function lineaDeTiempo(a) {
   for (const [id, k] of canales)
     if ([].concat(k.valor).some(v => Math.abs(v) > 1e-6)) avisos.push(`«${id}» no termina en su sitio (queda en ${JSON.stringify(k.valor)}).`);
   const total = (pasos.length ? pasos[pasos.length - 1].fin : T.inicio) + T.final;
-  return { canales, pasos, total, avisos };
+  // Unidades que no se ven hasta que empieza su primer movimiento (los productos: estorban mientras se arma)
+  const aparecen = new Map();         // unidad → segundo en que aparece
+  for (const u of a.unidades) {
+    if (!apareceTarde(u)) continue;
+    const inis = (u.canales || []).flatMap(c => canales.get(u.id + '/' + c.id).tramos.map(tr => tr.ini));
+    if (inis.length && Math.min(...inis) > T.inicio + 1e-6) aparecen.set(u.id, Math.min(...inis));
+  }
+  return { canales, pasos, total, avisos, aparecen };
 }
+
+// «aparece»: true = la unidad está oculta hasta su primer movimiento. Si no se dice, lo hacen los productos
+export const apareceTarde = u => u.aparece ?? /^producto/i.test(u.id);
 
 export function valorEn(k, t) {
   let v = k.c.inicio ?? cero(k.c);
@@ -158,7 +168,11 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
     if (n) { n.ultimo.attach(obj); colgadas.push(obj); }
   }
 
+  let verTodo = false;                // el editor, al ubicar las piezas sueltas, necesita ver también las ocultas
+  const ver = todo => { verTodo = !!todo; };
+  const oculta = (id, t) => !verTodo && linea.aparecen.has(id) && t < linea.aparecen.get(id) - 1e-6;
   function posar(t) {
+    for (const [id, tA] of linea.aparecen) if (nodos.has(id)) nodos.get(id).primero.visible = !oculta(id, t);
     for (const { k, nodo, reposo, eje } of canales) {
       const v = valorEn(k, t);
       if (eje) nodo.quaternion.setFromAxisAngle(eje, THREE.MathUtils.degToRad(v));
@@ -185,7 +199,7 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
     const tomar = (t, ids) => {
       posar(t);
       escena.updateMatrixWorld(true);
-      for (const id of ids) if (nodos.has(id)) caja.expandByObject(nodos.get(id).primero);
+      for (const id of ids) if (nodos.has(id) && !oculta(id, t)) caja.expandByObject(nodos.get(id).primero);
     };
     if (i < 0) tomar(0, nodos.keys());
     else if (i >= linea.pasos.length) tomar(Infinity, nodos.keys());
@@ -247,6 +261,6 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
     return caja;
   }
 
-  return { pasos: linea.pasos, total: linea.total, avisos, posar, desarmar, vista, linea, nodo, cajaUnidad,
+  return { pasos: linea.pasos, total: linea.total, avisos, posar, desarmar, vista, ver, linea, nodo, cajaUnidad,
            unidades: datos.unidades.length, animadas: colgadas.length };
 }

@@ -445,6 +445,7 @@
     }
 
     function posarArmado(tt) {
+      armado.ver(edA.activo && !edA.probando && edA.paso < 0);   // ubicando piezas sueltas: se ven también los productos
       armado.posar(tt);
       const i = indiceDePaso(tt), p = pasos[i];
       $('paso').textContent = i < 0 ? 'Piezas sueltas' : !p ? 'Listo para exhibir' : `Paso ${i + 1} de ${pasos.length} · ${p.nombre}`;
