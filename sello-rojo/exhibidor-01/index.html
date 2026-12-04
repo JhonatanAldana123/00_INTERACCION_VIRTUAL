@@ -79,6 +79,35 @@
       --progress-bar-height: 3px;
     }
 
+    /* ─── PASO A PASO (piezas animadas con pasos de armado) ─── */
+    /* Va dentro de <model-viewer>: así también se ve sobre la cámara en el AR del navegador (Android) */
+    .pasos {
+      position: absolute; left: 0; right: 0; bottom: 8px; z-index: 4; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      font-family: inherit; -webkit-user-select: none; user-select: none;
+    }
+    .pasos-nombre, .pasos-texto {
+      max-width: 92%; padding: 3px 11px; border-radius: 100px; background: rgba(255,255,255,.88); color: #005C7E;
+      font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pasos-texto { display: none; font-weight: 500; white-space: normal; text-align: center; border-radius: 12px; }
+    .pasos-fila { display: flex; gap: 10px; pointer-events: auto; }
+    .pasos button {
+      width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: none; padding: 0;
+      background: #005C7E; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+      -webkit-tap-highlight-color: transparent; transition: transform .12s ease;
+    }
+    .pasos button:active { transform: scale(.92); }
+    .pasos button.medio { background: var(--accent); color: #005C7E; }
+    .pasos svg { width: 18px; height: 18px; }
+    /* Dentro del AR: arriba (abajo va la guía de gestos), más grande y con la instrucción del paso */
+    .pasos.en-ar { bottom: auto; top: calc(max(env(safe-area-inset-top, 0px), 14px) + 4px); gap: 8px; }
+    .pasos.en-ar .pasos-nombre { font-size: 14px; max-width: 70%; }
+    .pasos.en-ar .pasos-texto { display: block; font-size: 13px; max-width: 86%; }
+    .pasos.en-ar .pasos-texto:empty { display: none; }
+    .pasos.en-ar button { width: 48px; height: 48px; }
+    .pasos.en-ar svg { width: 24px; height: 24px; }
+
     /* Ocultar el botón AR nativo de model-viewer (usamos el nuestro) */
     model-viewer::part(default-ar-button) { display: none; }
 
@@ -327,7 +356,17 @@
         tone-mapping="neutral"
         exposure="0.8"
         touch-action="none"
-      ></model-viewer>
+      >
+        <div class="pasos" id="pasos" hidden>
+          <span class="pasos-nombre" id="pasosNombre"></span>
+          <span class="pasos-texto" id="pasosTexto"></span>
+          <div class="pasos-fila">
+            <button id="pasoAnt" aria-label="Paso anterior"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></svg></button>
+            <button id="pasoPlay" class="medio" aria-label="Pausar o seguir"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="pasoPlayIcono" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+            <button id="pasoSig" aria-label="Paso siguiente"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.500 5H18v14h-2.500zM5 5v14l9.500-7z"/></svg></button>
+          </div>
+        </div>
+      </model-viewer>
     </div>
 
     <!-- Selector de piezas: solo en campañas con 2 o más piezas -->
@@ -536,6 +575,7 @@
       mostrarInterfaz();
       picker.classList.remove('cargando');
       precargar(actual + 1);
+      prepararPasos();
     });
 
     viewer.addEventListener('error', () => {
@@ -572,7 +612,7 @@
         // Cada modelo puede ser "Exh_opc_01" o { "id", "nombre", "archivo" }
         lista = definicion.modelos.map(m => typeof m === 'string'
           ? { id: m, nombre: m }
-          : { id: m.id, nombre: m.nombre || m.id, archivo: m.archivo, usdz: m.usdz, version: m.version });
+          : { id: m.id, nombre: m.nombre || m.id, archivo: m.archivo, usdz: m.usdz, pasos: m.pasos, version: m.version });
         document.getElementById('tituloCampana').textContent = definicion.titulo || coleccion;
         // Luz guardada para la campaña en Flujo AR (paso 4)
         if (typeof definicion.exposicion === 'number') viewer.exposure = definicion.exposicion;
@@ -707,6 +747,70 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
     }
+
+    // ── Paso a paso ─────────────────────────────────────────
+    // Las piezas animadas con armado traen sus pasos en colecciones.json (nombre, texto, inicio y fin en segundos).
+    // El botón del centro pausa o sigue la animación completa; las flechas van de paso en paso: muestran ese paso y
+    // se detienen al terminarlo. En el AR de Apple y en la app de AR de Google no se pueden poner botones: allá la
+    // animación corre completa.
+    const cajaPasos = document.getElementById('pasos');
+    const PAUSA = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', SEGUIR = 'M8 5v14l11-7z';
+    let pasosActuales = null, alto = null;       // alto: segundo en que se detiene (yendo de paso en paso)
+    function prepararPasos() {
+      const m = lista[actual];
+      const hay = m && Array.isArray(m.pasos) && m.pasos.length && viewer.availableAnimations.length > 0;
+      pasosActuales = hay ? m.pasos : null;
+      alto = null;
+      cajaPasos.hidden = !hay;
+      // Con pasos, la pieza no gira sola: se vería moverse mientras se arma
+      if (hay) viewer.removeAttribute('auto-rotate'); else viewer.setAttribute('auto-rotate', '');
+      pintarPasos();
+    }
+    const pasoEn = t => { let i = -1; pasosActuales.forEach((p, k) => { if (t >= p.inicio - 0.02) i = k; }); return i; };
+    function pintarPasos() {
+      if (!pasosActuales) return;
+      const t = viewer.currentTime, i = pasoEn(t), p = pasosActuales[i], ultimo = pasosActuales[pasosActuales.length - 1];
+      const listo = t > ultimo.fin + 0.3;
+      document.getElementById('pasosNombre').textContent =
+        !p ? 'Piezas sueltas' : listo ? 'Listo para exhibir' : `Paso ${i + 1} de ${pasosActuales.length} · ${p.nombre}`;
+      document.getElementById('pasosTexto').textContent = p && !listo ? (p.texto || '') : '';
+      document.getElementById('pasoPlayIcono').setAttribute('d', viewer.paused ? SEGUIR : PAUSA);
+    }
+    function irAPaso(i) {
+      const n = pasosActuales.length;
+      i = Math.max(0, Math.min(i, n - 1));
+      const p = pasosActuales[i], sig = pasosActuales[i + 1];
+      viewer.currentTime = p.inicio;
+      // se detiene con el paso terminado a la vista, antes de que empiece el siguiente
+      alto = sig ? Math.min(p.fin + 0.3, sig.inicio - 0.05) : p.fin + 0.3;
+      viewer.play();
+    }
+    document.getElementById('pasoAnt').onclick = () => {
+      if (!pasosActuales) return;
+      const t = viewer.currentTime, i = pasoEn(t);
+      irAPaso(i >= 0 && t > pasosActuales[i].inicio + 0.6 && !viewer.paused ? i : i - 1);   // a mitad de un paso: lo repite
+    };
+    document.getElementById('pasoSig').onclick = () => {
+      if (!pasosActuales) return;
+      const j = pasoEn(viewer.currentTime) + 1;         // después del último vuelve al primero
+      irAPaso(j >= pasosActuales.length ? 0 : j);
+    };
+    document.getElementById('pasoPlay').onclick = () => {
+      if (!pasosActuales) return;
+      alto = null;
+      if (viewer.paused) viewer.play(); else viewer.pause();
+      pintarPasos();
+    };
+    // setInterval y no requestAnimationFrame: dentro del AR del navegador la página no recibe cuadros de animación
+    setInterval(() => {
+      if (!pasosActuales) return;
+      if (alto !== null && !viewer.paused && viewer.currentTime >= alto) { viewer.pause(); alto = null; }
+      pintarPasos();
+    }, 60);
+    viewer.addEventListener('ar-status', e => {
+      const estado = e.detail && e.detail.status;
+      cajaPasos.classList.toggle('en-ar', estado === 'session-started' || estado === 'object-placed');
+    });
 
     // ── Cuando el AR no abre ────────────────────────────────
     // Android tiene dos formas de AR: el del navegador (WebXR) y la app de Google (Scene Viewer). Desde mediados
