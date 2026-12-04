@@ -21,11 +21,15 @@ export function lineaDeTiempo(a) {
   for (const u of a.unidades) for (const c of u.canales || [])
     canales.set(u.id + '/' + c.id, { c, valor: c.inicio ?? cero(c), tramos: [] });
   const pasos = [], avisos = [];
+  const porId = new Map(a.unidades.map(u => [u.id, u]));
+  const cima = id => { for (let k = 0; k < 50 && porId.get(id) && porId.has(porId.get(id).padre); k++) id = porId.get(id).padre; return id; };
+  const raiz = (a.unidades.find(u => !u.padre) || {}).id;      // el mueble: lo que se arma primero
   let t = T.inicio;
   for (const p of a.pasos || []) {
     const paso = { nombre: p.nombre || `Paso ${pasos.length + 1}`, texto: p.texto || '', camara: p.camara || null,
-                   inicio: t, fin: t, unidades: new Set() };
+                   inicio: t, fin: t, unidades: new Set(), tomas: [] };
     let cursor = t, previo = null;
+    const porCima = new Map();      // pieza suelta (unidad sin padre que no es el mueble) → lo que se mueve con ella
     for (const m of p.movimientos || []) {
       const k = canales.get(m.unidad + '/' + m.canal);
       if (!k) { avisos.push(`El paso «${paso.nombre}» mueve «${m.unidad}/${m.canal}», que no existe.`); continue; }
@@ -38,7 +42,15 @@ export function lineaDeTiempo(a) {
       cursor = Math.max(cursor, tramo.fin + T.entre);
       paso.fin = Math.max(paso.fin, tramo.fin);
       paso.unidades.add(m.unidad);
+      const ci = cima(m.unidad);
+      if (ci !== raiz) {
+        const g = porCima.get(ci) || { inicio: tramo.ini, fin: tramo.fin, unidades: new Set() };
+        g.inicio = Math.min(g.inicio, tramo.ini); g.fin = Math.max(g.fin, tramo.fin); g.unidades.add(m.unidad);
+        porCima.set(ci, g);
+      }
     }
+    // Varias piezas sueltas en un mismo paso (los apliques): una toma por pieza, para que la cámara siga a cada una
+    paso.tomas = porCima.size > 1 ? [...porCima.values()] : [{ inicio: paso.inicio, fin: paso.fin, unidades: paso.unidades }];
     pasos.push(paso);
     t = paso.fin + T.pausa;
   }
@@ -159,7 +171,7 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
   }
 
   // Caja de lo que se mueve en un paso (al empezar y al terminar) + el mueble: para que la cámara lo muestre entero
-  function cajaDe(i) {
+  function cajaDe(i, j) {
     const caja = new THREE.Box3();
     const raiz = datos.unidades.find(u => !u.padre);
     const tomar = (t, ids) => {
@@ -170,16 +182,17 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
     if (i < 0) tomar(0, nodos.keys());
     else if (i >= linea.pasos.length) tomar(Infinity, nodos.keys());
     else {
-      const p = linea.pasos[i];
+      const p = linea.pasos[i].tomas[j || 0] || linea.pasos[i];
       tomar(p.inicio, p.unidades);
-      tomar(p.fin, [...p.unidades, ...(raiz ? [raiz.id] : [])]);
+      // con una toma por pieza la cámara se acerca a esa pieza; si no, entra el mueble entero
+      tomar(p.fin, [...p.unidades, ...(raiz && linea.pasos[i].tomas.length < 2 ? [raiz.id] : [])]);
     }
     return caja;
   }
 
   // Desde dónde mirar el paso i: la dirección de la cámara grabada, a la distancia que deja ver todo lo que se mueve
-  function vista(i, camara, tActual) {
-    const caja = cajaDe(i);
+  function vista(i, camara, tActual, j) {
+    const caja = cajaDe(i, j);
     posar(tActual);
     if (caja.isEmpty()) return null;
     const esfera = caja.getBoundingSphere(new THREE.Sphere());
@@ -187,6 +200,26 @@ export function construir({ escena, piezas, padreOriginal, aMundo, aVector, aRhi
     const dir = c && c.posicion && c.objetivo
       ? aMundo(c.posicion).sub(aMundo(c.objetivo)).normalize()
       : new THREE.Vector3(-0.55, 0.42, 0.72).normalize();        // tres cuartos desde el frente
+    // Toma de una pieza suelta entre varias (un aplique): si queda al otro lado del mueble, la cámara pasa a ese lado
+    const paso = linea.pasos[i];
+    if (paso && paso.tomas.length > 1) {
+      const raiz = datos.unidades.find(u => !u.padre);
+      const mueble = new THREE.Box3(), pieza = new THREE.Box3();
+      posar(Infinity);
+      escena.updateMatrixWorld(true);
+      if (raiz && nodos.has(raiz.id)) mueble.expandByObject(nodos.get(raiz.id).primero);
+      for (const id of paso.tomas[j || 0].unidades) if (nodos.has(id)) pieza.expandByObject(nodos.get(id).primero);
+      posar(tActual);
+      if (!mueble.isEmpty() && !pieza.isEmpty()) {
+        const lado = pieza.getCenter(new THREE.Vector3()).sub(mueble.getCenter(new THREE.Vector3()));
+        lado.y = 0;
+        if (lado.length() > 0.02) {
+          lado.normalize();
+          const hacia = dir.dot(lado);
+          if (hacia < 0) dir.addScaledVector(lado, -2 * hacia).normalize();
+        }
+      }
+    }
     const mitadV = THREE.MathUtils.degToRad(camara.fov / 2);
     const mitad = Math.min(mitadV, Math.atan(Math.tan(mitadV) * camara.aspect));
     const dist = esfera.radius / Math.sin(mitad) * 1.04;

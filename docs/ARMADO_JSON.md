@@ -89,6 +89,24 @@ Cada paso es lo que se ve como «Paso N» y tiene:
 Un mismo canal puede moverse en varios pasos: el lateral derecho se pliega (90 → 0), se abre (0 → 24) y se
 cierra (24 → 0). Al terminar el último paso todos los canales deben quedar en 0; si no, la vista previa avisa.
 
+**Cámara que sigue a cada pieza.** Si en un mismo paso se colocan varias piezas sueltas distintas (los
+apliques, uno tras otro), la vista previa hace una toma por pieza: se acerca al recorrido de esa pieza y, si
+queda al otro lado del mueble, pasa a ese lado. No hay que escribir nada: basta con que cada pieza sea su
+propia unidad.
+
+### Productos: el último paso
+
+Los productos **se meten al final**, después de los apliques, y solo cuando el exhibidor trae productos.
+Quien exporta debe:
+
+- Poner cada producto (o cada grupo de productos de un entrepaño) como **unidad propia, sin padre**, con un
+  canal `traslado` cuyo `inicio` lo deja fuera del mueble.
+- Añadir un último paso «Productos» que lleve esos canales a 0.
+- Si no hay productos, no escribir ni las unidades ni el paso.
+
+Ojo: un producto que venga en el `.glb` y **no** esté en `piezas` viaja pegado al entrepaño que lo sostiene
+(aparecería desde el comienzo, dentro de la pila de bandejas). Por eso deben ir listados.
+
 ### `tiempos` (opcional)
 
 ```json

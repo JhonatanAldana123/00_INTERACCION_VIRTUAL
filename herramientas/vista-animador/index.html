@@ -361,10 +361,13 @@
       $('paso').textContent = i < 0 ? 'Piezas sueltas' : !p ? 'Listo para exhibir' : `Paso ${i + 1} de ${pasos.length} · ${p.nombre}`;
       $('detalle').textContent = p ? p.texto : armado.resumen;
       $('tiempo').textContent = `${tt.toFixed(1)} s / ${total.toFixed(1)} s`;
-      if (i !== pasoVisto) {
-        pasoVisto = i;
+      let j = 0;                        // toma dentro del paso: una por pieza suelta (cada aplique)
+      if (p) p.tomas.forEach((x, k) => { if (tt >= x.inicio - 0.001) j = k; });
+      const clave = i + '/' + j;
+      if (clave !== pasoVisto) {
+        pasoVisto = clave;
         if (camAuto) {
-          const v = armado.vista(i, camara, tt);
+          const v = armado.vista(i, camara, tt, j);
           if (v) vuelo = { k: 0, p0: camara.position.clone(), o0: controles.target.clone(), p1: v.posicion, o1: v.objetivo };
         }
       }
