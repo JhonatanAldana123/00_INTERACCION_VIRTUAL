@@ -688,7 +688,9 @@ namespace FlujoAR
             var btnBlender = BotonChico("Abrir en Blender", false);
             var btnCarpeta = BotonChico("Abrir carpeta", false);
             var filaAcciones = new FlowLayoutPanel { Location = new Point(0, S(582)), AutoSize = true, WrapContents = false };
-            filaAcciones.Controls.AddRange(new Control[] { btnVivo, btnGenerar });
+            var btnCampana = BotonChico("Llevar al QR de la campaña…", false);
+            btnCampana.Margin = new Padding(S(8), S(8), 0, 0);
+            filaAcciones.Controls.AddRange(new Control[] { btnVivo, btnGenerar, btnCampana });
             var filaAcciones2 = new FlowLayoutPanel { Location = new Point(0, S(620)), AutoSize = true, WrapContents = false };
             // Armado por tipología: el archivo que exporta Chassis (módulo «Manual de armado») trae la secuencia completa
             var btnArmado = BotonChico("Cargar armado de Chassis…", false);
@@ -833,6 +835,7 @@ namespace FlujoAR
                 string blend = proyectoAnim != null && receta != null ? Path.Combine(proyectoAnim, "04_BLENDER", receta.Pieza + "_ANIM.blend") : null;
                 btnBlender.Enabled = blend != null && File.Exists(blend) && blenderExe != null;
                 btnVer.Enabled = btnBlender.Enabled && !trabajandoAnim && File.Exists(Path.Combine(proyectoAnim, "05_EXPORTAR", "resumen.json"));
+                btnCampana.Enabled = btnVer.Enabled;
                 btnCarpeta.Enabled = proyectoAnim != null && Directory.Exists(proyectoAnim);
                 lblBlender.Text = blenderExe != null ? "Blender: " + Path.GetFileName(Path.GetDirectoryName(blenderExe)) + "  (cambiar)" : "Falta Blender: elige blender.exe";
                 lblBlender.LinkColor = blenderExe != null ? Gris : Rojo;
@@ -1273,6 +1276,8 @@ namespace FlujoAR
             tip.SetToolTip(btnVivo, "Abre la pieza en tu navegador y reproduce el movimiento mientras lo configuras: cada cambio aquí se ve allá al instante.");
             tip.SetToolTip(btnGenerar, "Crea la animación final en Blender: archivo .blend, GLB (Android), USDZ (iPhone) e imágenes de cada paso.");
             btnVer.Click += (s, e) => PrepararPrueba();
+            btnCampana.Click += (s, e) => LlevarACampana();
+            tip.SetToolTip(btnCampana, "Pone la pieza animada (con sus botones de paso a paso) en el QR de una campaña. Después: paso 8, Publicar.");
             btnBlender.Click += (s, e) =>
             {
                 try { Process.Start(blenderExe, Comillas2(Path.Combine(proyectoAnim, "04_BLENDER", receta.Pieza + "_ANIM.blend"))); }
@@ -1900,7 +1905,7 @@ namespace FlujoAR
                 if (ok)
                 {
                     paginaPrueba = null;
-                    MostrarEstadoAnim("Animación generada (" + msg + "). Revisa las imágenes de cada paso y, para el AR, pulsa «Preparar prueba en celulares».", Verde);
+                    MostrarEstadoAnim("Animación generada (" + msg + "). Revisa las imágenes de cada paso y pulsa «Llevar al QR de la campaña…» para publicarla.", Verde);
                 }
                 else MostrarEstadoAnim("No se pudo generar: " + msg, Rojo);
                 VolverAlAnimador();
@@ -1920,6 +1925,46 @@ namespace FlujoAR
                 paginaPrueba = "pruebas/" + enlace + "/";
                 MostrarEstadoAnim("Abierta en tu navegador. Para el AR en los celulares: publica (paso 8) y escanea el QR de la derecha → " + UrlBase + paginaPrueba, Verde);
                 AbrirLocal(paginaPrueba);
+                VolverAlAnimador();
+            });
+        }
+
+        // Lleva la pieza animada al QR de una campaña: models\<Campaña>\<Pieza>\ queda con el .glb animado, el .usdz
+        // animado y los pasos (scripts\llevar-animacion-a-campana.ps1). Reemplaza a la pieza estática del mismo nombre
+        void LlevarACampana()
+        {
+            if (receta == null || proyectoAnim == null) return;
+            string models = Path.Combine(raiz, "models");
+            var campanas = Directory.Exists(models)
+                ? Directory.GetDirectories(models).Select(Path.GetFileName).Where(n => !n.StartsWith("_") && !n.StartsWith(".")).OrderBy(n => n).ToList()
+                : new List<string>();
+            string actual = campanas.FirstOrDefault(c => Directory.Exists(Path.Combine(models, c, receta.Pieza)));
+            string campana = null;
+            using (var dlg = new Form { Text = "Llevar al QR de la campaña", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+                                        MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(S(420), S(170)), Font = Font })
+            {
+                var lbl = new Label { Location = new Point(S(16), S(14)), Size = new Size(S(388), S(56)), UseMnemonic = false,
+                    Text = "La pieza animada «" + receta.Pieza + "» queda en el QR de esta campaña, con los botones de paso a paso."
+                         + (actual != null ? " Reemplaza a la pieza estática que ya está ahí." : "") };
+                var cmb = new ComboBox { Location = new Point(S(16), S(76)), Width = S(388), DropDownStyle = ComboBoxStyle.DropDown };
+                cmb.Items.AddRange(campanas.ToArray());
+                cmb.Text = actual ?? "";
+                var ok = new Button { Text = "Llevar", DialogResult = DialogResult.OK, Location = new Point(S(214), S(122)), Size = new Size(S(90), S(32)) };
+                var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Location = new Point(S(314), S(122)), Size = new Size(S(90), S(32)) };
+                dlg.Controls.AddRange(new Control[] { lbl, cmb, ok, no });
+                dlg.AcceptButton = ok; dlg.CancelButton = no;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                campana = cmb.Text.Trim();
+            }
+            if (campana == "") { MostrarEstadoAnim("Escribe o elige la campaña.", Rojo); VolverAlAnimador(); return; }
+            string script = Path.Combine(raiz, "scripts", "llevar-animacion-a-campana.ps1");
+            string args = "-NoProfile -ExecutionPolicy Bypass -File " + Comillas2(script) + " -Proyecto " + Comillas2(proyectoAnim)
+                + " -Campana " + Comillas2(campana.Replace("\"", ""));
+            EjecutarAnim("powershell.exe", args, "Llevando la animación a la campaña (la primera vez puede tardar)", (ok, msg) =>
+            {
+                if (!ok) { MostrarEstadoAnim("No se pudo llevar a la campaña: " + msg, Rojo); VolverAlAnimador(); return; }
+                MostrarEstadoAnim("La pieza animada ya está en la campaña «" + campana + "» y se abrió en tu navegador. Para verla en los celulares: paso 8, Publicar.", Verde);
+                if (msg != "") AbrirLocal(msg);
                 VolverAlAnimador();
             });
         }

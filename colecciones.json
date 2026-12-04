@@ -25,7 +25,58 @@
         "id": "01-exh-doria",
         "nombre": "01_EXH_DORIA",
         "archivo": "models/NUEVO/01_EXH_DORIA/01_EXH_DORIA.glb",
-        "version": "a88aa0c3d6"
+        "usdz": "models/NUEVO/01_EXH_DORIA/01_EXH_DORIA.usdz",
+        "pasos": [
+          {
+            "nombre": "Cuerpo",
+            "texto": "Levante el cuerpo y doble los dos laterales.",
+            "inicio": 1,
+            "fin": 5.3
+          },
+          {
+            "nombre": "Faldón",
+            "texto": "Abra un poco el lateral derecho y encaje el faldón a la izquierda.",
+            "inicio": 6,
+            "fin": 11.2
+          },
+          {
+            "nombre": "Bandeja 3",
+            "texto": "Despliegue la cenefa y encaje la bandeja.",
+            "inicio": 11.9,
+            "fin": 17.8
+          },
+          {
+            "nombre": "Bandeja 2",
+            "texto": "Despliegue la cenefa y encaje la bandeja.",
+            "inicio": 18.5,
+            "fin": 24.4
+          },
+          {
+            "nombre": "Bandeja 1",
+            "texto": "Despliegue la cenefa y encaje la bandeja.",
+            "inicio": 25.1,
+            "fin": 31
+          },
+          {
+            "nombre": "Cierre",
+            "texto": "Cierre el lateral derecho.",
+            "inicio": 31.7,
+            "fin": 32.7
+          },
+          {
+            "nombre": "Apliques",
+            "texto": "Coloque los apliques.",
+            "inicio": 33.4,
+            "fin": 41.65
+          },
+          {
+            "nombre": "Productos",
+            "texto": "Ponga los productos en las bandejas.",
+            "inicio": 42.35,
+            "fin": 46.25
+          }
+        ],
+        "version": "b7c7e97f0b"
       }
     ]
   },

@@ -2,6 +2,7 @@
 //
 //   models/<Campaña>/<Pieza>/<Pieza>.glb
 //   models/<Campaña>/<Pieza>/<Pieza>.usdz   (opcional: pieza animada, el USDZ animado para iPhone)
+//   models/<Campaña>/<Pieza>/<Pieza>.pasos.json   (opcional: pasos del armado, para los botones de paso a paso)
 //
 // Cada carpeta raíz es una campaña; cada subcarpeta con su .glb es una pieza.
 // El enlace de cada campaña (lo que va en el QR) se guarda la primera vez en
@@ -90,8 +91,13 @@ for (const carpeta of subcarpetas(carpetaModels)) {
     const rutaUsdz = path.join(dirCampana, p, p + '.usdz');
     const usdz = fs.existsSync(rutaUsdz) ? `models/${carpeta}/${p}/${p}.usdz` : undefined;
     if (usdz) { const st = fs.statSync(rutaUsdz); huella.update(`${st.size}:${st.mtimeMs}`); }
+    // Pasos del armado (los deja «Llevar al QR de la campaña…» del animador): el visor pone los botones de paso a paso
+    const resumen = usdz ? leerJson(path.join(dirCampana, p, p + '.pasos.json')) : null;
+    const pasos = resumen && Array.isArray(resumen.pasos) && resumen.pasos.length
+      ? resumen.pasos.map(x => ({ nombre: x.nombre, texto: x.texto || undefined, inicio: x.inicio, fin: x.fin })) : undefined;
+    if (pasos) huella.update(JSON.stringify(pasos));
     const version = huella.digest('hex').slice(0, 10);
-    return { id, nombre: p, archivo: `models/${carpeta}/${p}/${p}.glb`, usdz, version };
+    return { id, nombre: p, archivo: `models/${carpeta}/${p}/${p}.glb`, usdz, pasos, version };
   });
 
   campanas.push({ enlace, titulo: carpeta, carpeta, exposicion, modelos });

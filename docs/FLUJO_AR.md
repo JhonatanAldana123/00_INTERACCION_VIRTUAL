@@ -159,8 +159,19 @@ archivo: la animación se arma sola, con los giros sobre los hendidos y el orden
 
 Formato del archivo: [ARMADO_JSON.md](ARMADO_JSON.md).
 
-> Por ahora la animación se prueba en su página aparte (`pruebas\…`). Los QR de campaña siguen mostrando
-> la pieza estática hasta que llevemos la animación al visor.
+### Llevar la animación al QR de la campaña
+
+Después de **Generar animación**, pulsa **Llevar al QR de la campaña…** y elige la campaña (si la pieza ya
+estaba ahí como estática, viene elegida y se reemplaza). La pieza queda en `models\Campaña\Pieza\` con el `.glb`
+animado, el `.usdz` animado (iPhone) y `Pieza.pasos.json`. Se abre en tu navegador; para los celulares, paso 8.
+
+En el visor, una pieza con pasos muestra tres botones: **paso anterior**, **pausa / seguir** y **paso
+siguiente**. Las flechas muestran ese paso y se detienen al terminarlo. En Android los botones también salen
+dentro del AR del navegador, con la instrucción del paso. En iPhone (AR de Apple) no se pueden poner botones:
+allá la animación corre completa.
+
+Si vuelves a generar la animación, hay que pulsar otra vez **Llevar al QR de la campaña…**. Si optimizas la
+pieza como estática (paso 3), vuelve a quedar quieta.
 
 ---
 

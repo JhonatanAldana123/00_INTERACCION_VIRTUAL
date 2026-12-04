@@ -1,0 +1,57 @@
+{
+ "duracion": 48.75,
+ "fotogramas": 1463,
+ "fps": 30,
+ "pasos": [
+  {
+   "nombre": "Cuerpo",
+   "inicio": 1.0,
+   "fin": 5.3,
+   "texto": "Levante el cuerpo y doble los dos laterales."
+  },
+  {
+   "nombre": "Faldón",
+   "inicio": 6.0,
+   "fin": 11.2,
+   "texto": "Abra un poco el lateral derecho y encaje el faldón a la izquierda."
+  },
+  {
+   "nombre": "Bandeja 3",
+   "inicio": 11.9,
+   "fin": 17.8,
+   "texto": "Despliegue la cenefa y encaje la bandeja."
+  },
+  {
+   "nombre": "Bandeja 2",
+   "inicio": 18.5,
+   "fin": 24.4,
+   "texto": "Despliegue la cenefa y encaje la bandeja."
+  },
+  {
+   "nombre": "Bandeja 1",
+   "inicio": 25.1,
+   "fin": 31.0,
+   "texto": "Despliegue la cenefa y encaje la bandeja."
+  },
+  {
+   "nombre": "Cierre",
+   "inicio": 31.7,
+   "fin": 32.7,
+   "texto": "Cierre el lateral derecho."
+  },
+  {
+   "nombre": "Apliques",
+   "inicio": 33.4,
+   "fin": 41.65,
+   "texto": "Coloque los apliques."
+  },
+  {
+   "nombre": "Productos",
+   "inicio": 42.35,
+   "fin": 46.25,
+   "texto": "Ponga los productos en las bandejas."
+  }
+ ],
+ "fijas": 0,
+ "animadas": 261
+}
