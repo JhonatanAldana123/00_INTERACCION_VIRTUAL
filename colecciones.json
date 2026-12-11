@@ -184,5 +184,17 @@
         "version": "29fa3d44f9"
       }
     ]
+  },
+  "spectrum": {
+    "titulo": "Spectrum",
+    "carpeta": "Spectrum",
+    "modelos": [
+      {
+        "id": "shipper-01",
+        "nombre": "Shipper_01",
+        "archivo": "models/Spectrum/Shipper_01/Shipper_01.glb",
+        "version": "1ea025ca67"
+      }
+    ]
   }
 }
