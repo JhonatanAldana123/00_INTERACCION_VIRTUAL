@@ -1,0 +1,75 @@
+{
+ "duracion": 75.6,
+ "fotogramas": 2269,
+ "fps": 30,
+ "pasos": [
+  {
+   "nombre": "Cuerpo",
+   "inicio": 1.0,
+   "fin": 5.3,
+   "texto": "Levante el cuerpo y doble los dos laterales."
+  },
+  {
+   "nombre": "Faldón",
+   "inicio": 6.0,
+   "fin": 11.2,
+   "texto": "Abra un poco el lateral derecho y encaje el faldón a la izquierda."
+  },
+  {
+   "nombre": "Bandeja 4",
+   "inicio": 11.9,
+   "fin": 17.8,
+   "texto": "Despliegue la cenefa y encaje la bandeja."
+  },
+  {
+   "nombre": "Bandeja 3",
+   "inicio": 18.5,
+   "fin": 24.4,
+   "texto": "Despliegue la cenefa y encaje la bandeja."
+  },
+  {
+   "nombre": "Bandeja 2",
+   "inicio": 25.1,
+   "fin": 31.0,
+   "texto": "Despliegue la cenefa y encaje la bandeja."
+  },
+  {
+   "nombre": "Bandeja 1",
+   "inicio": 31.7,
+   "fin": 37.6,
+   "texto": "Despliegue la cenefa y encaje la bandeja."
+  },
+  {
+   "nombre": "Cabezote",
+   "inicio": 38.3,
+   "fin": 42.55,
+   "texto": "Encaje el cabezote en el lateral izquierdo."
+  },
+  {
+   "nombre": "Cierre",
+   "inicio": 43.25,
+   "fin": 44.25,
+   "texto": "Cierre el lateral derecho."
+  },
+  {
+   "nombre": "Vestido de los laterales",
+   "inicio": 44.95,
+   "fin": 53.2,
+   "texto": "Enganche el vestido en los dos laterales."
+  },
+  {
+   "nombre": "Cenefas del vestido",
+   "inicio": 53.9,
+   "fin": 67.15,
+   "texto": "Encaje las cenefas del vestido entre los laterales."
+  },
+  {
+   "nombre": "Productos",
+   "inicio": 67.85,
+   "fin": 73.1,
+   "texto": "Ponga los productos en las bandejas."
+  }
+ ],
+ "fijas": 0,
+ "animadas": 162
+}

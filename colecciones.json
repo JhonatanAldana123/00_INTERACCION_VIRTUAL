@@ -193,7 +193,76 @@
         "id": "shipper-01",
         "nombre": "Shipper_01",
         "archivo": "models/Spectrum/Shipper_01/Shipper_01.glb",
-        "version": "1ea025ca67"
+        "usdz": "models/Spectrum/Shipper_01/Shipper_01.usdz",
+        "pasos": [
+          {
+            "nombre": "Cuerpo",
+            "texto": "Levante el cuerpo y doble los dos laterales.",
+            "inicio": 1,
+            "fin": 5.3
+          },
+          {
+            "nombre": "Faldón",
+            "texto": "Abra un poco el lateral derecho y encaje el faldón a la izquierda.",
+            "inicio": 6,
+            "fin": 11.2
+          },
+          {
+            "nombre": "Bandeja 4",
+            "texto": "Despliegue la cenefa y encaje la bandeja.",
+            "inicio": 11.9,
+            "fin": 17.8
+          },
+          {
+            "nombre": "Bandeja 3",
+            "texto": "Despliegue la cenefa y encaje la bandeja.",
+            "inicio": 18.5,
+            "fin": 24.4
+          },
+          {
+            "nombre": "Bandeja 2",
+            "texto": "Despliegue la cenefa y encaje la bandeja.",
+            "inicio": 25.1,
+            "fin": 31
+          },
+          {
+            "nombre": "Bandeja 1",
+            "texto": "Despliegue la cenefa y encaje la bandeja.",
+            "inicio": 31.7,
+            "fin": 37.6
+          },
+          {
+            "nombre": "Cabezote",
+            "texto": "Encaje el cabezote en el lateral izquierdo.",
+            "inicio": 38.3,
+            "fin": 42.55
+          },
+          {
+            "nombre": "Cierre",
+            "texto": "Cierre el lateral derecho.",
+            "inicio": 43.25,
+            "fin": 44.25
+          },
+          {
+            "nombre": "Vestido de los laterales",
+            "texto": "Enganche el vestido en los dos laterales.",
+            "inicio": 44.95,
+            "fin": 53.2
+          },
+          {
+            "nombre": "Cenefas del vestido",
+            "texto": "Encaje las cenefas del vestido entre los laterales.",
+            "inicio": 53.9,
+            "fin": 67.15
+          },
+          {
+            "nombre": "Productos",
+            "texto": "Ponga los productos en las bandejas.",
+            "inicio": 67.85,
+            "fin": 73.1
+          }
+        ],
+        "version": "6491736980"
       }
     ]
   }
